@@ -78,6 +78,25 @@ The pre-push hook runs `atlas proof` and `atlas proof push`. CI fetches the note
 `atlas proof verify` on the pull request's head, so a change whose tree was never tested
 locally cannot merge. Proof is keyed by tree, so a rebase with no content change keeps it.
 
+## Install the plugins
+
+The repository is a Claude Code plugin marketplace with three plugins:
+
+- `atlas`: the `atlas guard` hook, from `plugin/`
+- `mattpocock-skills`: Matt Pocock's engineering skills, MIT, pinned to a release
+- `pstack`: Lauren Tan's pstack, ported to Claude Code, MIT, pinned to a commit
+
+```sh
+claude plugin marketplace add squitoey/atlas
+claude plugin install atlas@atlas
+claude plugin install mattpocock-skills@atlas
+claude plugin install pstack@atlas
+```
+
+The outside plugins are installed from their own repositories at the pinned commit; atlas
+holds no copy of them. To take a newer version, review it and change the pin in
+`.claude-plugin/marketplace.json`.
+
 ## Working on atlas
 
 ```sh
