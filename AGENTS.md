@@ -1,0 +1,15 @@
+# atlas
+
+This repository is public. Never write anything secret or proprietary in it: no company,
+client, product or domain names, no emails, hosts, tokens or internal paths. Anything specific
+to one project belongs in that project's `.atlas/` folder, not here.
+
+- Write no comments. The only allowed ones are tool directives (`//go:build`, `//go:generate`,
+  `//go:embed`), generated-file headers, and license or legal headers.
+- Add no markdown beyond `README.md`, this file, and the skill and agent files that require it.
+  Put a rule's reason in its lint message, a behavior's reason in its test name, and history in
+  commit messages.
+- When the owner corrects you, turn the correction into a check with a fixture that shows it
+  fires, in the same change.
+- Before you finish, `go test ./...`, `golangci-lint run` and `golangci-lint fmt --diff` must be
+  clean. Run `git config core.hooksPath .githooks` once, so every commit runs the leak guard.

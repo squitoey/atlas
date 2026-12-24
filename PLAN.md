@@ -1,7 +1,8 @@
 # atlas plan
 
-This is a working plan. Nothing is built yet. Once the plan is settled and the build starts,
-this file is deleted, so the only markdown left is `README.md` and `AGENTS.md`.
+This is a working plan. It is deleted in the change that adds the markdown-allowlist rule
+(build step 2), because that rule refuses it. Before then, the remaining steps become GitHub
+issues on this repo.
 
 atlas holds everything that supports AI-assisted development: the `atlas` CLI, the lint rules,
 the agent hooks, and the generic skills and agents. Any repo can pull it in.
@@ -12,7 +13,7 @@ the agent hooks, and the generic skills and agents. Any repo can pull it in.
   emails, hosts, tokens, internal paths or business rules. Project-specific rules live in each
   consuming repo's `.atlas/` folder, never here.
 - **No comments.** The only exceptions are tool directives (`//go:build`, `//go:generate`,
-  `//go:embed`) and generated-file headers.
+  `//go:embed`), generated-file headers, and license or legal headers (such as SPDX lines).
 - **Minimal markdown.** A rule's reason goes in its lint message, a behavior's reason in its test
   name, and history in commit messages.
 - **Each correction becomes a rule** with a fixture showing it fires, in the same change.
@@ -76,7 +77,8 @@ README.md             install and use
 
 ## Build order
 
-1. The leak guard and an empty skeleton that lints itself.
+1. The leak guard and an empty skeleton that lints itself. Done: `atlas terms`, the git hooks
+   and CI.
 2. `atlas lint`, with the no-comments and markdown-allowlist rules.
 3. `atlas guard` and the Claude Code hooks.
 4. `atlas proof` and its CI check.
