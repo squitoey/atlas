@@ -22,14 +22,18 @@ jobs:
       - run: test -z "$(golangci-lint fmt --diff)"
       - run: go run ./cmd/atlas lint
 
-  test:
+  proof:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: go test ./...
+      - run: go run ./cmd/atlas proof fetch origin
+      - run: go run ./cmd/atlas proof verify HEAD
 
   leaks:
     runs-on: ubuntu-latest

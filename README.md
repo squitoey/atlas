@@ -54,6 +54,22 @@ silent to allow a command, or prints a deny decision whose reason names the rule
 It also looks inside `$(...)`, `sudo`, `env` and `bash -c '...'`. The plugin in `plugin/` wires
 it into Claude Code, with `atlas` on your `PATH`.
 
+## Prove tests passed without rerunning them in CI
+
+`atlas proof` runs the one command in `.atlas/test` on a clean, committed tree. If it passes, it
+records a note on that tree in `refs/notes/proof`. A failing run records nothing.
+
+```sh
+atlas proof                 # run the tests, record a pass for HEAD's tree
+atlas proof push origin     # merge in the remote's notes, then push them
+atlas proof fetch origin    # fetch the remote's notes
+atlas proof verify [rev]    # exit 1 unless rev's tree has a passing note
+```
+
+The pre-push hook runs `atlas proof` and `atlas proof push`. CI fetches the notes and runs
+`atlas proof verify` on the pull request's head, so a change whose tree was never tested
+locally cannot merge. Proof is keyed by tree, so a rebase with no content change keeps it.
+
 ## Working on atlas
 
 ```sh
