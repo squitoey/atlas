@@ -1,11 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 
 	"github.com/squitoey/atlas/internal/gitscan"
+	"github.com/squitoey/atlas/internal/guard"
 	"github.com/squitoey/atlas/internal/lint"
 	"github.com/squitoey/atlas/internal/terms"
 )
@@ -15,6 +17,7 @@ const usage = `usage:
   atlas terms message <file>  refuse a commit message that contains a private term
   atlas terms history         refuse any commit message or added line, on any ref, that contains a private term
   atlas lint                  refuse comments and markdown outside the allowlist in this repository
+  atlas guard                 answer a coding agent's PreToolUse hook: allow, or deny with the reason
 `
 
 func main() {
@@ -27,9 +30,59 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runTerms(args[1], args[2:], stdout, stderr)
 	case len(args) == 1 && args[0] == "lint":
 		return runLint(stdout, stderr)
+	case len(args) == 1 && args[0] == "guard":
+		return runGuard(os.Stdin, stdout)
 	}
 	fmt.Fprint(stderr, usage)
 	return 2
+}
+
+type hookInput struct {
+	ToolName  string `json:"tool_name"`
+	ToolInput struct {
+		Command string `json:"command"`
+	} `json:"tool_input"`
+	Cwd string `json:"cwd"`
+}
+
+type hookDecision struct {
+	HookEventName            string `json:"hookEventName"`
+	PermissionDecision       string `json:"permissionDecision"`
+	PermissionDecisionReason string `json:"permissionDecisionReason"`
+}
+
+func runGuard(stdin io.Reader, stdout io.Writer) int {
+	var in hookInput
+	if err := json.NewDecoder(stdin).Decode(&in); err != nil {
+		return deny(stdout, "unreadable", "atlas guard could not read the hook input, so it refuses: "+err.Error())
+	}
+	if in.ToolName != "Bash" {
+		return 0
+	}
+	dir := in.Cwd
+	if dir == "" {
+		dir = "."
+	}
+	production, err := guard.LoadProduction(dir)
+	if err != nil {
+		return deny(stdout, "unreadable", "atlas guard could not read "+guard.ProductionList+", so it refuses: "+err.Error())
+	}
+	if d := guard.Check(in.ToolInput.Command, production); d.Deny {
+		return deny(stdout, d.Rule, d.Reason)
+	}
+	return 0
+}
+
+func deny(stdout io.Writer, rule, reason string) int {
+	out := map[string]hookDecision{"hookSpecificOutput": {
+		HookEventName:            "PreToolUse",
+		PermissionDecision:       "deny",
+		PermissionDecisionReason: "atlas guard " + rule + ": " + reason,
+	}}
+	if err := json.NewEncoder(stdout).Encode(out); err != nil {
+		return 2
+	}
+	return 0
 }
 
 func runLint(stdout, stderr io.Writer) int {

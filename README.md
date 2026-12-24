@@ -37,6 +37,23 @@ atlas terms history         # every commit message and added line, on every ref
 
 Each finding names the file, the line, the rule and the reason. It exits 1 on findings.
 
+## Guard what a coding agent runs
+
+`atlas guard` is a Claude Code `PreToolUse` hook. It reads the hook input on stdin. It stays
+silent to allow a command, or prints a deny decision whose reason names the rule:
+
+- `no-merge`: no `gh pr merge`, merge API calls, or pushes to `main` or `master`
+- `no-stash`: no `git stash`, except `list` and `show`
+- `no-docker-prune`: no `docker ... prune`
+- `guarded-rm`: `rm` arguments are literal paths or start with `"${VAR:?}"`
+- `no-heredoc`: no inline heredocs; write the script to a file
+- `no-production`: nothing that names an entry in `.atlas/production`, one host or service per
+  line, found in the session directory or a parent
+- `unreadable`: a command the guard cannot parse is refused, not passed
+
+It also looks inside `$(...)`, `sudo`, `env` and `bash -c '...'`. The plugin in `plugin/` wires
+it into Claude Code, with `atlas` on your `PATH`.
+
 ## Working on atlas
 
 ```sh

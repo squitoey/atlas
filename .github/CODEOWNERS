@@ -2,6 +2,9 @@
 /.githooks/ @squitoey
 /.golangci.yml @squitoey
 /.atlas/ @squitoey
+/.claude/ @squitoey
+/plugin/hooks/ @squitoey
+/plugin/.claude-plugin/ @squitoey
 /AGENTS.md @squitoey
 /CLAUDE.md @squitoey
 /go.mod @squitoey
