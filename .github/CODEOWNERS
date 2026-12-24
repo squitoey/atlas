@@ -16,3 +16,4 @@
 /internal/guard/ @squitoey
 /internal/proof/ @squitoey
 /.claude-plugin/ @squitoey
+/.goreleaser.yaml @squitoey

@@ -24,6 +24,7 @@ const usage = `usage:
   atlas proof verify [rev]    refuse a revision whose tree has no passing proof (default HEAD)
   atlas proof push <remote>   merge in the remote's proof notes, then push them
   atlas proof fetch <remote>  fetch the remote's proof notes
+  atlas version               print the version
 `
 
 func main() {
@@ -34,6 +35,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch {
 	case len(args) >= 2 && args[0] == "terms":
 		return runTerms(args[1], args[2:], stdout, stderr)
+	case len(args) == 1 && args[0] == "version":
+		return runVersion(stdout)
 	case len(args) == 1 && args[0] == "lint":
 		return runLint(stdout, stderr)
 	case len(args) == 1 && args[0] == "guard":
