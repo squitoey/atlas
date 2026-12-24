@@ -24,6 +24,17 @@ func TestRunWritesAPassingNoteOnTheTreeThatVerifyAccepts(t *testing.T) {
 	}
 }
 
+func TestRunHidesTheHooksRepositoryFromTheTestsSoTheirOwnGitCallsCannotReachIt(t *testing.T) {
+	dir := repo(t, `test -z "$GIT_DIR$GIT_WORK_TREE$GIT_INDEX_FILE$GIT_PREFIX"`)
+	t.Setenv("GIT_DIR", filepath.Join(dir, ".git"))
+	t.Setenv("GIT_WORK_TREE", dir)
+	t.Setenv("GIT_INDEX_FILE", filepath.Join(dir, ".git", "index"))
+	t.Setenv("GIT_PREFIX", "")
+	if _, err := proof.Run(dir, &bytes.Buffer{}, &bytes.Buffer{}); err != nil {
+		t.Fatalf("run: %v; the test command saw the hook's git environment", err)
+	}
+}
+
 func TestRunWritesNoNoteWhenTheTestsFail(t *testing.T) {
 	dir := repo(t, "false")
 	if _, err := proof.Run(dir, &bytes.Buffer{}, &bytes.Buffer{}); !errors.Is(err, proof.ErrFailed) {

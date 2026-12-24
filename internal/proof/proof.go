@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -41,8 +42,13 @@ func Run(dir string, stdout, stderr io.Writer) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	env, err := withoutRepositoryEnv(dir)
+	if err != nil {
+		return "", err
+	}
 	cmd := exec.Command("sh", "-c", command)
 	cmd.Dir = dir
+	cmd.Env = env
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	if err := cmd.Run(); err != nil {
@@ -99,6 +105,22 @@ func testCommand(dir string) (string, error) {
 		return "", fmt.Errorf("%s must hold exactly one command line", TestCommand)
 	}
 	return command, nil
+}
+
+func withoutRepositoryEnv(dir string) ([]string, error) {
+	names, err := git(dir, "rev-parse", "--local-env-vars")
+	if err != nil {
+		return nil, err
+	}
+	local := strings.Fields(names)
+	env := make([]string, 0, len(os.Environ()))
+	for _, kv := range os.Environ() {
+		name, _, _ := strings.Cut(kv, "=")
+		if !slices.Contains(local, name) {
+			env = append(env, kv)
+		}
+	}
+	return env, nil
 }
 
 func treeOf(dir, rev string) (string, error) {
