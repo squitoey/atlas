@@ -3,10 +3,12 @@ package main
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/squitoey/atlas/internal/lint/markdown"
 	"github.com/squitoey/atlas/internal/terms"
 )
 
@@ -56,5 +58,35 @@ func TestUnknownCommandPrintsUsage(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "usage:") {
 		t.Fatalf("stderr %q has no usage", stderr.String())
+	}
+}
+
+func TestLintPrintsEachFindingWithItsReasonAndExitsOne(t *testing.T) {
+	dir := t.TempDir()
+	if out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "PLAN.md"), []byte("# plan\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"lint"}, &stdout, &stderr); code != 1 {
+		t.Fatalf("exit %d, want 1; stderr %q", code, stderr.String())
+	}
+	if got, want := stdout.String(), "PLAN.md:1: markdown-allowlist: "+markdown.Message+"\n"; got != want {
+		t.Fatalf("stdout %q, want %q", got, want)
+	}
+}
+
+func TestLintPassesACleanRepository(t *testing.T) {
+	dir := t.TempDir()
+	if out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	t.Chdir(dir)
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"lint"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d, want 0; stdout %q stderr %q", code, stdout.String(), stderr.String())
 	}
 }

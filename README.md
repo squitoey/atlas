@@ -25,6 +25,18 @@ atlas terms message <file>  # a commit message
 atlas terms history         # every commit message and added line, on every ref
 ```
 
+## Keep code and docs from drifting
+
+`atlas lint` checks every tracked or new file in the repository, skipping `testdata/`:
+
+- `no-comments` refuses Go comments. Tool directives, generated-file headers, and license
+  headers above the package clause are allowed.
+- `markdown-allowlist` refuses markdown other than `README.md`, `AGENTS.md`, a `CLAUDE.md`
+  symlink, and `SKILL.md` and agent files under `plugin/`. A repository can allow more with
+  globs, one per line, in `.atlas/markdown-allowlist`.
+
+Each finding names the file, the line, the rule and the reason. It exits 1 on findings.
+
 ## Working on atlas
 
 ```sh

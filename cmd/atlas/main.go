@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/squitoey/atlas/internal/gitscan"
+	"github.com/squitoey/atlas/internal/lint"
 	"github.com/squitoey/atlas/internal/terms"
 )
 
@@ -13,6 +14,7 @@ const usage = `usage:
   atlas terms staged          refuse staged files that contain a private term
   atlas terms message <file>  refuse a commit message that contains a private term
   atlas terms history         refuse any commit message or added line, on any ref, that contains a private term
+  atlas lint                  refuse comments and markdown outside the allowlist in this repository
 `
 
 func main() {
@@ -20,16 +22,39 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
-	if len(args) < 2 || args[0] != "terms" {
-		fmt.Fprint(stderr, usage)
+	switch {
+	case len(args) >= 2 && args[0] == "terms":
+		return runTerms(args[1], args[2:], stdout, stderr)
+	case len(args) == 1 && args[0] == "lint":
+		return runLint(stdout, stderr)
+	}
+	fmt.Fprint(stderr, usage)
+	return 2
+}
+
+func runLint(stdout, stderr io.Writer) int {
+	findings, err := lint.Run(".")
+	if err != nil {
+		fmt.Fprintln(stderr, "atlas lint:", err)
 		return 2
 	}
+	for _, f := range findings {
+		fmt.Fprintf(stdout, "%s:%d: %s: %s\n", f.Path, f.Line, f.Rule, f.Message)
+	}
+	if len(findings) > 0 {
+		fmt.Fprintf(stderr, "atlas lint: %d finding(s)\n", len(findings))
+		return 1
+	}
+	return 0
+}
+
+func runTerms(mode string, rest []string, stdout, stderr io.Writer) int {
 	list, err := terms.Load()
 	if err != nil {
 		fmt.Fprintln(stderr, "atlas terms:", err)
 		return 2
 	}
-	texts, err := collect(args[1], args[2:])
+	texts, err := collect(mode, rest)
 	if err != nil {
 		fmt.Fprintln(stderr, "atlas terms:", err)
 		return 2

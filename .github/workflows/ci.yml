@@ -20,6 +20,7 @@ jobs:
         with:
           version: v2.16.0
       - run: test -z "$(golangci-lint fmt --diff)"
+      - run: go run ./cmd/atlas lint
 
   test:
     runs-on: ubuntu-latest
