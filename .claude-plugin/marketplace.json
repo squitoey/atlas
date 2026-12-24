@@ -1,0 +1,35 @@
+{
+  "name": "atlas",
+  "owner": {
+    "name": "squitoey",
+    "url": "https://github.com/squitoey"
+  },
+  "description": "Guard rails and engineering skills for coding agents.",
+  "plugins": [
+    {
+      "name": "atlas",
+      "source": "./plugin",
+      "description": "Guard rails for coding agents: atlas guard answers every shell command before it runs."
+    },
+    {
+      "name": "mattpocock-skills",
+      "source": {
+        "source": "github",
+        "repo": "mattpocock/skills",
+        "ref": "v1.3.2",
+        "sha": "d1478fcb140db0b93c0c8df17bcfd311844749d0"
+      },
+      "description": "Matt Pocock's engineering skills, pinned to a reviewed release: grilling, tdd, codebase-design, domain-modeling, to-spec, handoff, wait-what and more."
+    },
+    {
+      "name": "pstack",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/jaronjones/mashed-poteto.git",
+        "path": "dist/claude",
+        "sha": "bcc15430704510c692f9d44bc77fca43e715dd31"
+      },
+      "description": "Lauren Tan's pstack, ported to Claude Code, pinned to a reviewed commit: principles, deslop, control-ui, create-skill, review panels and more."
+    }
+  ]
+}

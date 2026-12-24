@@ -15,3 +15,4 @@
 /internal/lint/ @squitoey
 /internal/guard/ @squitoey
 /internal/proof/ @squitoey
+/.claude-plugin/ @squitoey
