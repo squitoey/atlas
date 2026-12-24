@@ -34,6 +34,20 @@ func Staged(dir string) ([]Text, error) {
 	return texts, nil
 }
 
+func Files(dir string) ([]string, error) {
+	out, err := git(dir, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for name := range strings.SplitSeq(strings.TrimRight(out, "\x00"), "\x00") {
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	return names, nil
+}
+
 func History(dir string) ([]Text, error) {
 	messages, err := git(dir, "log", "--all", "--format=%H%x1f%B%x1e")
 	if err != nil {
