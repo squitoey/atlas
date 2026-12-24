@@ -84,7 +84,7 @@ func TestVerifyRejectsAHandWrittenNoteThatDoesNotSayPass(t *testing.T) {
 
 func TestPushMergesNotesFromOtherClonesSoNoProofIsLost(t *testing.T) {
 	remote := t.TempDir()
-	git(t, remote, "init", "-q", "--bare")
+	git(t, remote, "init", "-q", "--bare", "-b", "main")
 	a := repo(t, "true")
 	git(t, a, "remote", "add", "origin", remote)
 	git(t, a, "push", "-q", "origin", "HEAD:refs/heads/main")
