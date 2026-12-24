@@ -7,3 +7,4 @@ go.work.sum
 .env
 .idea/
 /atlas
+/dist/

@@ -9,6 +9,10 @@ and agents that any repository can pull in.
 go install github.com/squitoey/atlas/cmd/atlas@latest
 ```
 
+Or download a binary for macOS or Linux, amd64 or arm64, from the
+[releases](https://github.com/squitoey/atlas/releases), and check it against `checksums.txt`.
+A `v*` tag builds and publishes a release. `atlas version` prints the version.
+
 ## Keep private terms out of a public repository
 
 `atlas terms` refuses text that contains any term from your private list: company names,
