@@ -54,6 +54,14 @@ silent to allow a command, or prints a deny decision whose reason names the rule
 It also looks inside `$(...)`, `sudo`, `env` and `bash -c '...'`. The plugin in `plugin/` wires
 it into Claude Code, with `atlas` on your `PATH`.
 
+## Skills
+
+The plugin in `plugin/` also carries skills:
+
+- `check-understanding`: the user quizzes the agent on an area of their system. The agent
+  answers from a claims sheet tagged by source, logs each correction, and writes the fixes to
+  the glossary, ADRs, docs or memory only after the user agrees the model is right.
+
 ## Prove tests passed without rerunning them in CI
 
 `atlas proof` runs the one command in `.atlas/test` on a clean, committed tree. If it passes, it
