@@ -1,0 +1,7 @@
+{
+  "name": "atlas",
+  "description": "Guard rails for coding agents: atlas guard answers every shell command before it runs.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/squitoey/atlas"
+}
