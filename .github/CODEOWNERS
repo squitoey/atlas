@@ -1,0 +1,14 @@
+/.github/ @squitoey
+/.githooks/ @squitoey
+/.golangci.yml @squitoey
+/.atlas/ @squitoey
+/AGENTS.md @squitoey
+/CLAUDE.md @squitoey
+/go.mod @squitoey
+/go.sum @squitoey
+/cmd/atlas/ @squitoey
+/internal/terms/ @squitoey
+/internal/gitscan/ @squitoey
+/internal/lint/ @squitoey
+/internal/guard/ @squitoey
+/internal/proof/ @squitoey

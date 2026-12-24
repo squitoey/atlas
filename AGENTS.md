@@ -13,3 +13,7 @@ to one project belongs in that project's `.atlas/` folder, not here.
   fires, in the same change.
 - Before you finish, `go test ./...`, `golangci-lint run` and `golangci-lint fmt --diff` must be
   clean. Run `git config core.hooksPath .githooks` once, so every commit runs the leak guard.
+- Work as `squitoey-bot`, never as the owner. A PR merges by itself once CI is green, unless it
+  touches a path in `.github/CODEOWNERS`. Those are the hard rules, and they wait for the owner's
+  approval. `.github/rulesets/main.json` is the branch ruleset; apply changes to it with
+  `gh api -X PUT repos/squitoey/atlas/rulesets/<id> --input .github/rulesets/main.json`.
