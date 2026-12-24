@@ -1,0 +1,4 @@
+atlas proof v1
+tree 2a7e850d0037153d2119898d8af5f00ded55f770
+result pass
+command go test ./...
