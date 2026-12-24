@@ -35,7 +35,7 @@
         "strict_required_status_checks_policy": false,
         "required_status_checks": [
           { "context": "lint", "integration_id": 15368 },
-          { "context": "test", "integration_id": 15368 },
+          { "context": "proof", "integration_id": 15368 },
           { "context": "leaks", "integration_id": 15368 },
           { "context": "private-terms", "integration_id": 15368 }
         ]

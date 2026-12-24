@@ -13,7 +13,8 @@ to one project belongs in that project's `.atlas/` folder, not here.
   fires, in the same change.
 - Before you finish, `go test ./...`, `golangci-lint run`, `golangci-lint fmt --diff` and
   `go run ./cmd/atlas lint` must be clean. Run `git config core.hooksPath .githooks` once, so
-  every commit runs the leak guard and the lint.
+  every commit runs the leak guard and the lint, and every push records and pushes the test
+  proof. CI does not rerun the tests; it checks the proof.
 - Work as `squitoey-bot`, never as the owner. A PR merges by itself once CI is green, unless it
   touches a path in `.github/CODEOWNERS`. Those are the hard rules, and they wait for the owner's
   approval. `.github/rulesets/main.json` is the branch ruleset; apply changes to it with

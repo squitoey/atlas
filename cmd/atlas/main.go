@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"github.com/squitoey/atlas/internal/gitscan"
 	"github.com/squitoey/atlas/internal/guard"
 	"github.com/squitoey/atlas/internal/lint"
+	"github.com/squitoey/atlas/internal/proof"
 	"github.com/squitoey/atlas/internal/terms"
 )
 
@@ -18,6 +20,10 @@ const usage = `usage:
   atlas terms history         refuse any commit message or added line, on any ref, that contains a private term
   atlas lint                  refuse comments and markdown outside the allowlist in this repository
   atlas guard                 answer a coding agent's PreToolUse hook: allow, or deny with the reason
+  atlas proof                 run .atlas/test on the committed tree and record a passing note
+  atlas proof verify [rev]    refuse a revision whose tree has no passing proof (default HEAD)
+  atlas proof push <remote>   merge in the remote's proof notes, then push them
+  atlas proof fetch <remote>  fetch the remote's proof notes
 `
 
 func main() {
@@ -32,9 +38,58 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runLint(stdout, stderr)
 	case len(args) == 1 && args[0] == "guard":
 		return runGuard(os.Stdin, stdout)
+	case len(args) == 1 && args[0] == "proof":
+		return runProofRecord(stdout, stderr)
+	case len(args) >= 2 && args[0] == "proof":
+		return runProof(args[1], args[2:], stdout, stderr)
 	}
 	fmt.Fprint(stderr, usage)
 	return 2
+}
+
+func runProofRecord(stdout, stderr io.Writer) int {
+	tree, err := proof.Run(".", stdout, stderr)
+	if errors.Is(err, proof.ErrFailed) {
+		fmt.Fprintln(stderr, "atlas proof:", err)
+		return 1
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, "atlas proof:", err)
+		return 2
+	}
+	fmt.Fprintf(stdout, "atlas proof: pass recorded for tree %s\n", tree)
+	return 0
+}
+
+func runProof(mode string, rest []string, stdout, stderr io.Writer) int {
+	switch {
+	case mode == "verify" && len(rest) <= 1:
+		rev := "HEAD"
+		for _, r := range rest {
+			rev = r
+		}
+		tree, err := proof.Verify(".", rev)
+		if err != nil {
+			fmt.Fprintf(stderr, "atlas proof verify %s (tree %s): %v\n", rev, tree, err)
+			return 1
+		}
+		fmt.Fprintf(stdout, "atlas proof verify: %s (tree %s) has a passing proof\n", rev, tree)
+		return 0
+	case mode == "push" && len(rest) == 1:
+		return report(stderr, "atlas proof push", proof.Push(".", rest[0]))
+	case mode == "fetch" && len(rest) == 1:
+		return report(stderr, "atlas proof fetch", proof.Fetch(".", rest[0]))
+	}
+	fmt.Fprint(stderr, usage)
+	return 2
+}
+
+func report(stderr io.Writer, what string, err error) int {
+	if err != nil {
+		fmt.Fprintln(stderr, what+":", err)
+		return 2
+	}
+	return 0
 }
 
 type hookInput struct {

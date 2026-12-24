@@ -2,3 +2,5 @@
 set -euo pipefail
 gitleaks git --redact --no-banner
 go run ./cmd/atlas terms history
+go run ./cmd/atlas proof
+go run ./cmd/atlas proof push "$1"
