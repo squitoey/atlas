@@ -1,0 +1,52 @@
+package main
+
+import (
+	"fmt"
+	"io"
+
+	"github.com/squitoey/atlas/internal/lint"
+	"github.com/squitoey/atlas/internal/lint/baseline"
+)
+
+func runLint(rest []string, stdout, stderr io.Writer) int {
+	write := len(rest) == 1 && rest[0] == "--baseline-write"
+	if len(rest) > 0 && !write {
+		fmt.Fprint(stderr, usage)
+		return 2
+	}
+	findings, err := lint.Run(".")
+	if err != nil {
+		fmt.Fprintln(stderr, "atlas lint:", err)
+		return 2
+	}
+	if write {
+		if err := baseline.Write(".", findings); err != nil {
+			fmt.Fprintln(stderr, "atlas lint:", err)
+			return 2
+		}
+		fmt.Fprintf(stdout, "atlas lint: %s records %d finding(s)\n", baseline.Path, len(findings))
+		return 0
+	}
+	base, ok, err := baseline.Read(".")
+	if err != nil {
+		fmt.Fprintln(stderr, "atlas lint:", err)
+		return 2
+	}
+	what := "finding(s)"
+	if ok {
+		var shrink []baseline.Shrink
+		findings, shrink = baseline.Compare(base, findings)
+		for _, s := range shrink {
+			fmt.Fprintf(stdout, "baseline can shrink: %s %s %d -> %d; run atlas lint --baseline-write\n", s.Path, s.Rule, s.From, s.To)
+		}
+		what = "finding(s) over " + baseline.Path
+	}
+	for _, f := range findings {
+		fmt.Fprintf(stdout, "%s:%d: %s: %s\n", f.Path, f.Line, f.Rule, f.Message)
+	}
+	if len(findings) > 0 {
+		fmt.Fprintf(stderr, "atlas lint: %d %s\n", len(findings), what)
+		return 1
+	}
+	return 0
+}

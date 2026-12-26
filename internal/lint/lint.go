@@ -1,6 +1,7 @@
 package lint
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -11,9 +12,12 @@ import (
 	"strings"
 
 	"github.com/squitoey/atlas/internal/gitscan"
+	"github.com/squitoey/atlas/internal/lint/deprecated"
 	"github.com/squitoey/atlas/internal/lint/markdown"
 	"github.com/squitoey/atlas/internal/lint/nocomments"
 	"github.com/squitoey/atlas/internal/lint/rule"
+	"github.com/squitoey/atlas/internal/lint/stricttypescript"
+	"github.com/squitoey/atlas/internal/lint/testbehavior"
 )
 
 const MarkdownAllowlist = ".atlas/markdown-allowlist"
@@ -23,14 +27,16 @@ func Run(root string) ([]rule.Finding, error) {
 	if err != nil {
 		return nil, err
 	}
-	rules := []rule.Rule{nocomments.Rule{}, markdown.New(extra)}
+	rules := []rule.Rule{nocomments.Rule{}, markdown.New(extra), testbehavior.Rule{}}
+	repoRules := []rule.RepoRule{stricttypescript.Rule{}, deprecated.Rule{}}
 	names, err := gitscan.Files(root)
 	if err != nil {
 		return nil, err
 	}
 	var findings []rule.Finding
+	var files []rule.File
 	for _, name := range names {
-		if inTestdata(name) {
+		if skipped(name) {
 			continue
 		}
 		f, err := load(root, name)
@@ -40,15 +46,29 @@ func Run(root string) ([]rule.Finding, error) {
 		if err != nil {
 			return nil, err
 		}
+		files = append(files, f)
 		for _, r := range rules {
 			findings = append(findings, r.Check(f)...)
 		}
 	}
+	for _, r := range repoRules {
+		findings = append(findings, r.CheckRepo(files)...)
+	}
+	slices.SortStableFunc(findings, func(a, b rule.Finding) int {
+		return cmp.Or(cmp.Compare(a.Path, b.Path), cmp.Compare(a.Line, b.Line), cmp.Compare(a.Rule, b.Rule))
+	})
 	return findings, nil
 }
 
-func inTestdata(name string) bool {
-	return slices.Contains(strings.Split(path.Dir(name), "/"), "testdata")
+var skippedDirs = []string{"testdata", "node_modules"}
+
+func skipped(name string) bool {
+	for _, dir := range strings.Split(path.Dir(name), "/") {
+		if slices.Contains(skippedDirs, dir) {
+			return true
+		}
+	}
+	return false
 }
 
 func load(root, name string) (rule.File, error) {

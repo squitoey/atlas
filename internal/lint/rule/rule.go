@@ -16,3 +16,7 @@ type Finding struct {
 type Rule interface {
 	Check(f File) []Finding
 }
+
+type RepoRule interface {
+	CheckRepo(files []File) []Finding
+}

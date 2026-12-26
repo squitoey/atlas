@@ -31,6 +31,37 @@ func TestRunChecksTrackedAndNewFilesButNotIgnoredOrTestdataOnes(t *testing.T) {
 	}
 }
 
+func TestRunAppliesTheTypeScriptAndJavaRulesAcrossTheRepoButSkipsNodeModules(t *testing.T) {
+	dir := newRepo(t)
+	write(t, dir, "tsconfig.json", `{"extends": "./node_modules/atlas/configs/tsconfig.strict.json"}`)
+	write(t, dir, "web/tsconfig.json", `{"compilerOptions": {"strict": true}}`)
+	write(t, dir, "web/old.ts", "/** @deprecated use fresh */\nexport function stale() {}\n")
+	write(t, dir, "web/use.ts", "import { stale } from './old';\nstale();\n")
+	write(t, dir, "web/use.test.ts", "vi.mock('./use');\nit('runs', () => {});\n")
+	write(t, dir, "web/cast.ts", "export const x = y as any; // why\n")
+	write(t, dir, "node_modules/dep/index.ts", "// vendored\nexport const v: any = stale();\n")
+	write(t, dir, "src/test/java/ShopTest.java", "class ShopTest { Shop s = mock(Shop.class); @Test void a() { s.run(); } }\n")
+	got := report(t, dir)
+	want := []string{
+		"src/test/java/ShopTest.java:1:test-behavior",
+		"src/test/java/ShopTest.java:1:test-behavior",
+		"web/cast.ts:1:no-comments",
+		"web/cast.ts:1:strict-typescript",
+		"web/tsconfig.json:1:strict-typescript",
+		"web/tsconfig.json:1:strict-typescript",
+		"web/tsconfig.json:1:strict-typescript",
+		"web/tsconfig.json:1:strict-typescript",
+		"web/tsconfig.json:1:strict-typescript",
+		"web/use.test.ts:1:test-behavior",
+		"web/use.test.ts:1:test-behavior",
+		"web/use.ts:1:deprecated-callers",
+		"web/use.ts:2:deprecated-callers",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("findings %v, want %v", got, want)
+	}
+}
+
 func TestRunAllowsTheRepoGlobsAndTheClaudeSymlink(t *testing.T) {
 	dir := newRepo(t)
 	write(t, dir, lint.MarkdownAllowlist, "docs/*.md\n\n")
@@ -68,6 +99,16 @@ func report(t *testing.T, dir string) []string {
 
 func newRepo(t *testing.T) string {
 	t.Helper()
+	out, err := exec.Command("git", "rev-parse", "--local-env-vars").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range strings.Fields(string(out)) {
+		t.Setenv(name, "")
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
+	}
 	dir := t.TempDir()
 	git(t, dir, "init", "-q", "-b", "main")
 	return dir

@@ -31,15 +31,42 @@ atlas terms history         # every commit message and added line, on every ref
 
 ## Keep code and docs from drifting
 
-`atlas lint` checks every tracked or new file in the repository, skipping `testdata/`:
+`atlas lint` checks every tracked or new file in the repository, skipping `testdata/` and
+`node_modules/`:
 
-- `no-comments` refuses Go comments. Tool directives, generated-file headers, and license
-  headers above the package clause are allowed.
+- `no-comments` refuses comments in Go, TypeScript, JavaScript and Java. Allowed: tool
+  directives (`//go:`, `//nolint`, `eslint-disable*`, `eslint-enable`, `@ts-expect-error`,
+  `prettier-ignore`, `biome-ignore`, `/// <reference`, `//# sourceMappingURL=`,
+  `//noinspection`, `CHECKSTYLE`, `NOSONAR`), license headers and generated-file headers at
+  the top of the file, and `/** @deprecated <reason> */`. `@ts-ignore` is refused; use
+  `@ts-expect-error`. Slashes inside strings, template literals, regexes, char literals and
+  Java text blocks are not comments.
 - `markdown-allowlist` refuses markdown other than `README.md`, `AGENTS.md`, a `CLAUDE.md`
   symlink, and `SKILL.md` and agent files under `plugin/`. A repository can allow more with
   globs, one per line, in `.atlas/markdown-allowlist`.
+- `strict-typescript` refuses a `tsconfig*.json` that neither extends a path ending in
+  `tsconfig.strict.json` (directly or through local `extends`) nor sets `strict`,
+  `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`,
+  `noPropertyAccessFromIndexSignature`, `noFallthroughCasesInSwitch` and
+  `useUnknownInCatchVariables`. As a backstop it refuses `as any`, `<any>`, `: any` and the
+  non-null assertions `x!.` and `x!)` in `.ts` and `.tsx` files outside fixture folders.
+  atlas ships the base config in `configs/tsconfig.strict.json` and an ESLint flat config,
+  `configs/eslint.strict.mjs`: typescript-eslint `strictTypeChecked`, no `any`, no non-null
+  assertions, no unsafe values, exhaustive switches, and no type assertions.
+- `test-behavior` refuses, in `*.test.ts(x)`, `*.spec.ts(x)`, `*Test.java`, `*Tests.java`
+  and `*IT.java`, a `vi.mock` or `jest.mock` of the test's own module, a Mockito mock or spy
+  of the class under test, and a file with test cases but no assertion.
+- `deprecated-callers` refuses any use, in another file of the same language, of a name
+  marked deprecated: Java `@Deprecated`, or `/** @deprecated */` before a TypeScript export.
+  It matches by name, so a different symbol with the same name counts too.
 
 Each finding names the file, the line, the rule and the reason. It exits 1 on findings.
+
+To adopt atlas in a repository that already has findings, run `atlas lint --baseline-write`.
+It records each path and rule with its count in `.atlas/lint-baseline`. While that file
+exists, `atlas lint` fails only on a path and rule that is new or has more findings than its
+baseline, and prints `baseline can shrink:` for counts that dropped, so the file can be
+rewritten smaller.
 
 ## Guard what a coding agent runs
 
