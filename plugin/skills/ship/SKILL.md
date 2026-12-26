@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Carries a proven, accepted branch to a merged pull request. Writes a PR body a cold reader can review, opens it ready for review, watches CI, fixes failures, resolves conflicts and review comments, then ends with `atlas merge`. Use when the proof is recorded and the verdict is accepted, when the user says "ship it" or "open the PR", or when the stage runner names Ship.
+description: Carries a proven, accepted branch to a merged pull request. Simplifies the diff, writes a PR body a cold reader can review, opens it ready for review, watches CI, fixes failures, resolves conflicts and review comments, then ends with `atlas merge`. Use when the proof is recorded and the verdict is accepted, when the user says "ship it" or "open the PR", or when the stage runner names Ship.
 ---
 
 # Ship
@@ -26,18 +26,39 @@ Run each check in order. On the first that fails, stop and name the stage to go 
 Fetch the notes first (`atlas proof fetch origin`, `atlas verdict fetch origin`), so a proof or
 verdict recorded in another clone counts.
 
-## 2. Write the PR body
+## 2. Simplify
 
-Write it for a reader who was not in the session and cannot ask what you meant. Keep it short.
+Make the diff easy to follow before anyone reads it.
 
-- **What changed**: the behavior, in a few lines. Not a file list.
-- **Why**: the problem or the issue it comes from.
-- **How it was proven**: the proof levels on this tree, and links to the evidence under the
-  repository's evidence folder (named in `.atlas/evidence`). For a bug, the red test.
-- **Cases checked**: every claim of breadth ("works for every…", "all … types") is followed by
-  the list of cases checked, each with its evidence.
-- **Issue link**: `Closes #n` only when the PR finishes the issue, else `Refs #n`. Check the
-  number is the issue you mean.
+1. **Clean up the diff.** Run the `deslop` skill to strip AI junk, and the host's simplify or
+   code-review cleanup if it has one. Then:
+   - minimize reader load: collapse one-caller wrappers, cut layers, shrink mutable scope
+   - subtract before you add: delete whatever the change no longer needs
+2. **One idea per PR.** If the diff holds more than one idea a reviewer can hold at once, split
+   it on real seams: a migration alone, read before write, replacement before removal,
+   independent pieces. Each split is its own stacked PR with its own proof.
+3. **Order the commits as a story.** Each commit builds and passes on its own.
+
+Any change here makes a new tree. Re-prove it with `atlas proof`, and take it back through
+Review for a new verdict. Then check the preconditions again.
+
+## 3. Write the PR body
+
+Write it for a reader who was not in the session and cannot ask what you meant. Use these
+sections, in this order. Keep it short; no section repeats another.
+
+1. **What and why**: two to four sentences, plain words. End with `Closes #n` only when the PR
+   finishes the issue, else `Refs #n`. Check the number is the issue you mean.
+2. **How to read it**: the files in the order a reviewer should read them, one line each on what
+   to look at.
+3. **Evidence**: the proof levels recorded at the head (`atlas proof verify --level …`), the
+   verdict, and the real-app evidence inline: screenshots and images embedded, API bodies in
+   collapsible `<details>` blocks. Link each to its file under the evidence folder (named in
+   `.atlas/evidence`). For a bug, the red test.
+4. **Cases checked**: for every claim of breadth ("works for every…", "all … types"), the list
+   of cases checked, each with an evidence link.
+5. **Risk and rollback**: what could break, and how to undo it.
+6. **Not in this PR**: what was left out on purpose.
 
 Write the body to a file outside the repository, then check it:
 
@@ -48,7 +69,7 @@ atlas terms message <body-file>   # when the repository keeps a private-terms li
 
 Fix every finding before opening. Open the PR ready for review, never as a draft.
 
-## 3. Watch the PR
+## 4. Watch the PR
 
 Prefer the host's PR tools when they exist: a tool that watches a PR, reads CI logs and reruns a
 job. They tell you when something changes. Do not write a polling loop or sleep.
@@ -62,7 +83,7 @@ gh run view <run-id> --log-failed
 
 Gate on the command's exit code. Do not pipe it into another command that hides a failure.
 
-## 4. CI failure
+## 5. CI failure
 
 1. Read the failing log. Quote the line that shows the cause.
 2. Reproduce it locally. A failure you cannot reproduce is not fixed yet.
@@ -72,7 +93,7 @@ Gate on the command's exit code. Do not pipe it into another command that hides 
 A flaky test is not rerun blindly. Say why it is flaky, with evidence, or fix it. A rerun is
 allowed only after you have named the cause and it is outside this change.
 
-## 5. Conflicts
+## 6. Conflicts
 
 1. Rebase onto the base. Never create a merge commit.
 2. Resolve each conflict, then re-prove. A rebase that leaves the tree unchanged keeps its proof
@@ -80,7 +101,7 @@ allowed only after you have named the cause and it is outside this change.
 3. Push. Where the repository's hooks refuse a force push, push to a new branch, open a new PR,
    close the old one, and link each to the other.
 
-## 6. Review comments
+## 7. Review comments
 
 1. List every comment as an action: fix, or answer.
 2. Fix it, or answer with a reason a reader can check.
@@ -88,7 +109,7 @@ allowed only after you have named the cause and it is outside this change.
 4. A requested change that alters behavior goes back through Build (the `tdd` skill) and Review.
    Then re-prove and come back here.
 
-## 7. Stop cases
+## 8. Stop cases
 
 Ask the owner, and keep working anything that does not depend on the answer:
 
@@ -96,7 +117,7 @@ Ask the owner, and keep working anything that does not depend on the answer:
 - Two fixes for the same CI failure have failed. Do not try a third. Question the premise: is the
   test right, is the cause what you think, does the change belong here?
 
-## 8. Merge
+## 9. Merge
 
 Run `atlas merge <pr>` once CI is green, every thread is resolved, and there are no conflicts.
 
