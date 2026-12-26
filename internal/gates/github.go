@@ -20,10 +20,10 @@ type GitHub struct {
 }
 
 func NewGitHub(dir string) *GitHub {
-	return &GitHub{dir: dir, run: runGH}
+	return &GitHub{dir: dir, run: RunGH}
 }
 
-func runGH(ctx context.Context, dir string, args ...string) (string, error) {
+func RunGH(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "gh", args...)
 	cmd.Dir = dir
 	cmd.Env = cleanEnv()

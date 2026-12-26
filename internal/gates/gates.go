@@ -106,7 +106,7 @@ type evaluation struct {
 	ownersFound   bool
 	migrationsSet bool
 	policyChanges []string
-	head          *headTree
+	head          *HeadTree
 }
 
 func evaluate(ctx context.Context, repoDir string, client Client, pr PR) (results []Result, policy Policy, err error) {
@@ -126,11 +126,11 @@ func evaluate(ctx context.Context, repoDir string, client Client, pr PR) (result
 	if err := e.changedPolicy(); err != nil {
 		return nil, Policy{}, err
 	}
-	if e.head, err = checkout(repoDir, pr.HeadSHA); err != nil {
+	if e.head, err = Checkout(repoDir, pr.HeadSHA); err != nil {
 		return nil, Policy{}, err
 	}
 	defer func() {
-		if rmErr := e.head.remove(); err == nil {
+		if rmErr := e.head.Remove(); err == nil {
 			err = rmErr
 		}
 	}()
