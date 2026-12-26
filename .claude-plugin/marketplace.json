@@ -9,7 +9,7 @@
     {
       "name": "atlas",
       "source": "./plugin",
-      "description": "Guard rails for coding agents: atlas guard answers every shell command before it runs."
+      "description": "Guard rails for coding agents: atlas guard answers every shell command before it runs, and the verifier and critic agents judge each change."
     },
     {
       "name": "mattpocock-skills",

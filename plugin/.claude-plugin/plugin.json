@@ -1,6 +1,6 @@
 {
   "name": "atlas",
-  "description": "Guard rails for coding agents: atlas guard answers every shell command before it runs.",
+  "description": "Guard rails for coding agents: atlas guard answers every shell command before it runs, and the verifier and critic agents judge each change.",
   "version": "0.1.0",
   "author": {
     "name": "squitoey",
