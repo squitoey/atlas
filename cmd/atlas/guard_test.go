@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -44,16 +46,41 @@ func TestGuardRefusesInputItCannotReadBecauseItFailsClosed(t *testing.T) {
 	}
 }
 
+func isolatedGit(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	names, err := exec.Command("git", "rev-parse", "--local-env-vars").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := strings.Fields(string(names))
+	var env []string
+	for _, kv := range os.Environ() {
+		if name, _, _ := strings.Cut(kv, "="); !slices.Contains(local, name) && !strings.HasPrefix(name, "GIT_CONFIG") {
+			env = append(env, kv)
+		}
+	}
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	env = append(env, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1",
+		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=", "GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=")
+	cmd.Env = env
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
 func TestGuardReadsTheDirectPushListFromTheSessionRepository(t *testing.T) {
 	dir := t.TempDir()
-	for _, sub := range []string{".git", ".atlas"} {
-		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.MkdirAll(filepath.Join(dir, ".atlas"), 0o755); err != nil {
+		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, guard.DirectPushList), []byte("main\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	isolatedGit(t, dir, "init", "-q", "-b", "main")
+	isolatedGit(t, dir, "add", "-A")
+	isolatedGit(t, dir, "commit", "-q", "-m", "list")
+	isolatedGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
 	for _, tc := range []struct{ cwd, want string }{
 		{dir, ""},
 		{t.TempDir(), "atlas guard no-merge"},

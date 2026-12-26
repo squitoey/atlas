@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -35,13 +36,14 @@ var (
 )
 
 var (
-	wrappers    = []string{"sudo", "env", "command", "nohup", "time", "exec"}
-	shells      = []string{"bash", "sh", "zsh"}
-	mergeAPI    = regexp.MustCompile(`pulls/[0-9]+/merge`)
-	protected   = []string{"main", "master"}
-	movers      = []string{"cd", "pushd", "popd"}
-	gitLocation = []string{"GIT_DIR", "GIT_WORK_TREE"}
-	rewrites    = []string{"--force", "--force-with-lease", "--delete", "--mirror", "--prune"}
+	wrappers        = []string{"sudo", "env", "command", "nohup", "time", "exec"}
+	shells          = []string{"bash", "sh", "zsh"}
+	mergeAPI        = regexp.MustCompile(`pulls/[0-9]+/merge`)
+	protected       = []string{"main", "master"}
+	movers          = []string{"cd", "pushd", "popd"}
+	defaultBranches = []string{"refs/remotes/origin/HEAD", "refs/remotes/origin/main", "refs/remotes/origin/master"}
+	gitLocation     = []string{"GIT_DIR", "GIT_WORK_TREE"}
+	rewrites        = []string{"--force", "--force-with-lease", "--delete", "--mirror", "--prune"}
 )
 
 func Check(command, dir string, production []string) Decision {
@@ -286,17 +288,54 @@ func directPush(dir, branch string) Decision {
 	if !ok {
 		return NoPushMain
 	}
-	list := filepath.Join(root, DirectPushList)
-	body, err := os.ReadFile(list)
-	if err != nil {
+	ref, body, ok := publishedList(root)
+	if !ok {
 		return NoPushMain
 	}
-	for line := range strings.Lines(string(body)) {
+	for line := range strings.Lines(body) {
 		if strings.TrimSpace(line) == branch {
 			return Decision{}
 		}
 	}
-	return Decision{Deny: true, Rule: NoPushMain.Rule, Reason: NoPushMain.Reason + "; " + list + " does not list " + branch}
+	return Decision{Deny: true, Rule: NoPushMain.Rule, Reason: NoPushMain.Reason + "; " + DirectPushList + " on " + ref + " in " + root + " does not list " + branch}
+}
+
+func publishedList(root string) (string, string, bool) {
+	env, ok := withoutRepositoryEnv(root)
+	if !ok {
+		return "", "", false
+	}
+	for _, ref := range defaultBranches {
+		if _, ok := gitOutput(root, env, "rev-parse", "--verify", "--quiet", ref+"^{commit}"); !ok {
+			continue
+		}
+		body, ok := gitOutput(root, env, "cat-file", "blob", ref+":"+DirectPushList)
+		return ref, body, ok
+	}
+	return "", "", false
+}
+
+func withoutRepositoryEnv(root string) ([]string, bool) {
+	names, ok := gitOutput(root, os.Environ(), "rev-parse", "--local-env-vars")
+	if !ok {
+		return nil, false
+	}
+	local := strings.Fields(names)
+	var env []string
+	for _, kv := range os.Environ() {
+		if name, _, _ := strings.Cut(kv, "="); !slices.Contains(local, name) {
+			env = append(env, kv)
+		}
+	}
+	return env, true
+}
+
+func gitOutput(dir string, env []string, args ...string) (string, bool) {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	cmd.Env = env
+	out, err := cmd.Output()
+	return string(out), err == nil
 }
 
 func repositoryRoot(dir string) (string, bool) {
