@@ -179,6 +179,29 @@ The plugin in `plugin/` also carries skills:
 - `check-understanding`: the user quizzes the agent on an area of their system. The agent
   answers from a claims sheet tagged by source, logs each correction, and writes the fixes to
   the glossary, ADRs, docs or memory only after the user agrees the model is right.
+- `ship`: carries a proven, accepted branch to `atlas merge`: a PR body a cold reader can review,
+  CI failures, conflicts and review comments.
+- `bug`: from the owner's report to an issue, a reproduction and a test that failed before the
+  fix, recorded with `atlas proof red`, then the runner.
+- `feature`: from an idea to an approved `atlas:spec` comment, a design, sub-issues with
+  `Depends on` lines and a `feature/<n>` branch, then the runner.
+- `atlas`: the runner. It reads each node's next gate from `atlas stage --tree`, runs the skill
+  that clears it, and keeps going until the tree is closed. A stop case becomes one
+  `atlas:question` comment, and the rest of the tree carries on.
+
+### Start work
+
+Plugin skills are invoked as `/<plugin>:<skill>`:
+
+```text
+/atlas:bug the export button returns a 500 on the reports page, it should download a CSV
+/atlas:feature let an owner pause a schedule without deleting it
+/atlas:atlas #42
+/atlas:atlas
+```
+
+`/atlas:atlas #42` works issue 42's whole tree; with no argument it lists every open question
+and every tree in flight.
 
 ## Prove tests passed without rerunning them in CI
 
