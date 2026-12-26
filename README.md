@@ -290,6 +290,52 @@ from `.atlas/merge` (`squash`, `merge` or `rebase`; default `squash`). `--dry-ru
 never merges. An error, such as a closed pull request or a head that moved while it was read,
 exits 2.
 
+## Find where a work item stands
+
+`atlas stage` reads an item's state from evidence that already exists, never from labels or
+run records. Run it in a clone of the issue's repository; `--json` prints the same as JSON.
+
+```sh
+atlas stage <issue>               # #n, owner/repo#n or the issue's URL
+atlas stage <issue> --tree        # the issue, its sub-issues and dependencies, dependencies first
+atlas stage                       # every open question, oldest first
+atlas stage --pr-evidence <pr>    # the Evidence section for the pull request body
+```
+
+An issue is a bug when it has the `bug` label or its body holds `<!-- atlas:bug -->`, and a
+feature otherwise. Its head is the open pull request that closes it (by the host's closing
+references or a `Closes #n` line), else a branch `atlas/<n>-*` or `feature/<n>`. The gates, in
+order, each with the skill that produces its evidence:
+
+| Gate | Holds when | Skill |
+|---|---|---|
+| `spec` (features) | the agent account posted a comment whose first line is `atlas:spec`, and a later comment by an owner has a line that is exactly `approved` | `feature` |
+| `red` (bugs) | the head's tree has a red proof | `tdd` |
+| `build` | `atlas lint` is clean at the head and its tree passed `fast` | `tdd` |
+| `prove` | the tree passed `full`, or the level the pull request's base needs, and the body passes `atlas claims` | `verify` |
+| `review` | the tree is `accepted` | `simplify`, then the `verifier` agent |
+| `ship` | every `atlas merge` gate holds | `ship` |
+
+When every gate holds, the next step is `atlas merge`. Owners are the logins in
+`.atlas/owners` on the default branch; the agent account never counts as one.
+
+Status is `done` (closed, or its pull request merged), `ready`, `waiting-owner` (the spec or
+the owner's approval is all that is missing) or `blocked`. A node is blocked by an open
+dependency, by an open question (a comment by the agent account starting with
+`atlas:question`, open until an owner comments after it), or by two rejected trees for
+`issue-<n>` while no question on the issue has been answered.
+
+`--tree` follows sub-issues, the host's blocked-by links and `Depends on #m` or
+`Depends on owner/repo#m` lines, across repositories, and refuses a cycle by naming it. The head
+gates of an issue in another repository are read in a clone of that repository.
+
+With no issue, `atlas stage` searches each repository listed in `.atlas/repos` on the default
+branch, one `owner/repo` per line, or this repository alone without the file.
+
+`--pr-evidence` prints the proof levels and red proof on the head's tree, each verdict and its
+reasons, the migration census and prosecution when the head has them, and every file the change
+adds or modifies under the evidence folder, linked at the head commit, with images embedded.
+
 ## Install the plugins
 
 The repository is a Claude Code plugin marketplace with three plugins:
