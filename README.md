@@ -45,8 +45,10 @@ Each finding names the file, the line, the rule and the reason. It exits 1 on fi
 
 `atlas claims <file>` reads a markdown file, such as a pull request body, and finds claims of
 breadth: "supports all", "works for all", "works for every", "every <noun>", "all <noun>
-types", "any <noun>", "everywhere", "all flows", "no matter which", "in every case". Case is
-ignored; code fences and inline code are skipped.
+types", "any <noun>", "everywhere", "all flows", "no matter which", "in every case". The three
+`<noun>` patterns count only when the same sentence has a support verb: supports, works,
+handles, covers, renders, applies, available or compatible. Case is ignored; code fences and
+inline code are skipped.
 
 A claim passes only when the list or table right after it names the cases checked, and every
 case carries evidence: a markdown link, an `http(s)` URL, or a repository path with a `/`,

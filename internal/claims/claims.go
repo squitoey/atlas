@@ -15,21 +15,50 @@ import (
 const EvidenceConfig = ".atlas/evidence"
 
 type Pattern struct {
+	ID        string
+	NeedsVerb bool
+	re        *regexp.Regexp
+}
+
+func breadth(id, expr string) Pattern {
+	return Pattern{ID: id, re: word(expr)}
+}
+
+func withVerb(id, expr string) Pattern {
+	return Pattern{ID: id, NeedsVerb: true, re: word(expr)}
+}
+
+func word(expr string) *regexp.Regexp {
+	return regexp.MustCompile(`(?i)\b` + expr + `\b`)
+}
+
+type Verb struct {
 	ID string
 	re *regexp.Regexp
 }
 
-func breadth(id, expr string) Pattern {
-	return Pattern{ID: id, re: regexp.MustCompile(`(?i)\b` + expr + `\b`)}
+func verb(id, expr string) Verb {
+	return Verb{ID: id, re: word(expr)}
+}
+
+var SupportVerbs = []Verb{
+	verb("supports", `support(s|ed|ing)?`),
+	verb("works", `work(s|ed|ing)?`),
+	verb("handles", `handl(e|es|ed|ing)`),
+	verb("covers", `cover(s|ed|ing)?`),
+	verb("renders", `render(s|ed|ing)?`),
+	verb("applies", `appl(y|ies|ied|ying)`),
+	verb("available", `available`),
+	verb("compatible", `compatible`),
 }
 
 var Patterns = []Pattern{
 	breadth("supports-all", `supports?\s+all`),
 	breadth("works-for-all", `works?\s+for\s+all`),
 	breadth("works-for-every", `works?\s+for\s+every`),
-	breadth("every-noun", `every\s+\w+`),
-	breadth("all-noun-types", `all\s+\w+\s+types`),
-	breadth("any-noun", `any\s+\w+`),
+	withVerb("every-noun", `every\s+\w+`),
+	withVerb("all-noun-types", `all\s+\w+\s+types`),
+	withVerb("any-noun", `any\s+\w+`),
 	breadth("everywhere", `everywhere`),
 	breadth("all-flows", `all\s+flows`),
 	breadth("no-matter-which", `no\s+matter\s+which`),
@@ -213,12 +242,49 @@ type span struct {
 	id         string
 }
 
+func sentence(text string, start, end int) string {
+	from := 0
+	for i := start - 1; i > 0; i-- {
+		if endsSentence(text, i-1) {
+			from = i
+			break
+		}
+	}
+	to := len(text)
+	for i := end; i < len(text); i++ {
+		if endsSentence(text, i) {
+			to = i
+			break
+		}
+	}
+	return text[from:to]
+}
+
+func endsSentence(text string, i int) bool {
+	if !strings.ContainsRune(".!?", rune(text[i])) {
+		return false
+	}
+	return i+1 >= len(text) || text[i+1] == ' ' || text[i+1] == '\t'
+}
+
+func hasSupportVerb(s string) bool {
+	for _, v := range SupportVerbs {
+		if v.re.MatchString(s) {
+			return true
+		}
+	}
+	return false
+}
+
 func matches(u unit) []Finding {
 	text, starts := u.joined()
 	text = codeRe.ReplaceAllStringFunc(text, func(s string) string { return strings.Repeat(" ", len(s)) })
 	var spans []span
 	for _, p := range Patterns {
 		for _, m := range p.re.FindAllStringIndex(text, -1) {
+			if p.NeedsVerb && !hasSupportVerb(sentence(text, m[0], m[1])) {
+				continue
+			}
 			spans = append(spans, span{m[0], m[1], p.ID})
 		}
 	}

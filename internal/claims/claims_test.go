@@ -13,9 +13,9 @@ var firing = map[string]struct{ text, phrase string }{
 	"supports-all":    {"The importer supports all printers.\n", "supports all"},
 	"works-for-all":   {"This works for all sizes.\n", "works for all"},
 	"works-for-every": {"It now works for every product we sell.\n", "works for every"},
-	"every-noun":      {"Tested on every product.\n", "every product"},
+	"every-noun":      {"The export covers every product.\n", "every product"},
 	"all-noun-types":  {"Handles all product types.\n", "all product types"},
-	"any-noun":        {"Accepts any template.\n", "any template"},
+	"any-noun":        {"The editor handles any template.\n", "any template"},
 	"everywhere":      {"The new button shows everywhere.\n", "everywhere"},
 	"all-flows":       {"Fixes all flows at once.\n", "all flows"},
 	"no-matter-which": {"Prices round the same no matter which channel.\n", "no matter which"},
@@ -59,6 +59,66 @@ func TestEachBreadthPatternPassesWhenFollowedByTheCasesCheckedWithEvidence(t *te
 				t.Fatalf("got %+v, want none", got)
 			}
 		})
+	}
+}
+
+var verbFixtures = map[string]string{
+	"supports":   "The importer supported any template.\n",
+	"works":      "Exports are working for any template.\n",
+	"handles":    "The editor handles any template.\n",
+	"covers":     "This test covers any template.\n",
+	"renders":    "The preview renders any template.\n",
+	"applies":    "The discount applies to any template.\n",
+	"available":  "Gift wrap is available for any template.\n",
+	"compatible": "The printer is compatible with any template.\n",
+}
+
+func TestEverySupportVerbHasAFixture(t *testing.T) {
+	for _, v := range claims.SupportVerbs {
+		if _, ok := verbFixtures[v.ID]; !ok {
+			t.Errorf("support verb %s has no fixture", v.ID)
+		}
+	}
+	if len(verbFixtures) != len(claims.SupportVerbs) {
+		t.Errorf("%d fixtures for %d verbs", len(verbFixtures), len(claims.SupportVerbs))
+	}
+}
+
+func TestEachSupportVerbMakesANounPatternAClaim(t *testing.T) {
+	for _, v := range claims.SupportVerbs {
+		t.Run(v.ID, func(t *testing.T) {
+			got := check(t, verbFixtures[v.ID], claims.Options{})
+			if len(got) != 1 || got[0].Pattern != "any-noun" {
+				t.Fatalf("got %+v, want one any-noun finding", got)
+			}
+		})
+	}
+}
+
+func TestNounPatternsWithoutASupportVerbInTheSentenceAreNotClaims(t *testing.T) {
+	for _, text := range []string{
+		"Reports any match it finds.\n",
+		"A claim passes when every case carries evidence.\n",
+		"Lists all product types in a table.\n",
+		"It works. Then list any match below.\n",
+	} {
+		if got := check(t, text, claims.Options{}); len(got) != 0 {
+			t.Errorf("%q: got %+v, want none", text, got)
+		}
+	}
+}
+
+func TestASupportVerbElsewhereInTheSameSentenceMakesItAClaim(t *testing.T) {
+	got := check(t, "For any template, the preview renders correctly.\n", claims.Options{})
+	if len(got) != 1 || got[0].Phrase != "any template" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestWorksForEveryProductStillFires(t *testing.T) {
+	got := check(t, "Checkout works for every product.\n", claims.Options{})
+	if len(got) != 1 || got[0].Phrase != "works for every" {
+		t.Fatalf("got %+v", got)
 	}
 }
 
