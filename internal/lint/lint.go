@@ -16,6 +16,7 @@ import (
 	"github.com/squitoey/atlas/internal/lint/markdown"
 	"github.com/squitoey/atlas/internal/lint/nocomments"
 	"github.com/squitoey/atlas/internal/lint/rule"
+	"github.com/squitoey/atlas/internal/lint/schemadebt"
 	"github.com/squitoey/atlas/internal/lint/stricttypescript"
 	"github.com/squitoey/atlas/internal/lint/testbehavior"
 )
@@ -28,7 +29,7 @@ func Run(root string) ([]rule.Finding, error) {
 		return nil, err
 	}
 	rules := []rule.Rule{nocomments.Rule{}, markdown.New(extra), testbehavior.Rule{}}
-	repoRules := []rule.RepoRule{stricttypescript.Rule{}, deprecated.Rule{}}
+	repoRules := []rule.RepoRule{stricttypescript.Rule{}, deprecated.Rule{}, schemadebt.Rule{}}
 	names, err := gitscan.Files(root)
 	if err != nil {
 		return nil, err
