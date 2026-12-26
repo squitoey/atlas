@@ -91,8 +91,8 @@ The plugin in `plugin/` also carries skills:
 - `check-understanding`: the user quizzes the agent on an area of their system. The agent
   answers from a claims sheet tagged by source, logs each correction, and writes the fixes to
   the glossary, ADRs, docs or memory only after the user agrees the model is right.
-- `ship`: carries a proven, accepted branch to `atlas merge`: a simplifying pass, a PR body a
-  cold reader can review, CI failures, conflicts and review comments.
+- `ship`: carries a simplified, proven, accepted branch to `atlas merge`: a PR body a cold
+  reader can review, CI failures, conflicts and review comments.
 
 ## Prove tests passed without rerunning them in CI
 

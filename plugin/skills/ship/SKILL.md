@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Carries a proven, accepted branch to a merged pull request. Simplifies the diff, writes a PR body a cold reader can review, opens it ready for review, watches CI, fixes failures, resolves conflicts and review comments, then ends with `atlas merge`. Use when the proof is recorded and the verdict is accepted, when the user says "ship it" or "open the PR", or when the stage runner names Ship.
+description: Carries a proven, accepted branch to a merged pull request. Checks the diff was simplified and reviewed, writes a PR body a cold reader can review, opens it ready for review, watches CI, fixes failures, resolves conflicts and review comments, then ends with `atlas merge`. Use when the proof is recorded and the verdict is accepted, when the user says "ship it" or "open the PR", or when the stage runner names Ship.
 ---
 
 # Ship
@@ -21,26 +21,32 @@ Run each check in order. On the first that fails, stop and name the stage to go 
 | Lint clean | `atlas lint` | Build |
 | Proof at the level the base needs | `atlas proof verify --level full HEAD` (`deep` for a feature branch into the default branch) | Prove |
 | Red proof, for a bug fix | `atlas proof verify --red HEAD` | Red test |
-| Verdict accepted at this tree | `atlas verdict verify --item <id> HEAD` | Review |
+| Verdict accepted at this tree | `atlas verdict verify --item <id> HEAD` | Simplify, then Review |
 
 Fetch the notes first (`atlas proof fetch origin`, `atlas verdict fetch origin`), so a proof or
 verdict recorded in another clone counts.
 
-## 2. Simplify
+## 2. Check the diff was simplified
 
-Make the diff easy to follow before anyone reads it.
+The flow is Build, Prove, Simplify, Review, Ship. The runner simplifies the diff before Review,
+so one review covers the diff that ships. Ship does not simplify; it checks that it happened.
 
-1. **Clean up the diff.** Run the `deslop` skill to strip AI junk, and the host's simplify or
-   code-review cleanup if it has one. Then:
-   - minimize reader load: collapse one-caller wrappers, cut layers, shrink mutable scope
-   - subtract before you add: delete whatever the change no longer needs
-2. **One idea per PR.** If the diff holds more than one idea a reviewer can hold at once, split
-   it on real seams: a migration alone, read before write, replacement before removal,
-   independent pieces. Each split is its own stacked PR with its own proof.
-3. **Order the commits as a story.** Each commit builds and passes on its own.
+No accepted verdict at the head tree means the diff changed after Review. Go back to Simplify,
+then Review. If you find a diff that breaks any rule below, go back to Simplify too; do not fix
+it here.
 
-Any change here makes a new tree. Re-prove it with `atlas proof`, and take it back through
-Review for a new verdict. Then check the preconditions again.
+What Simplify must already have done:
+
+1. **Cleaned up the diff.** The `deslop` skill stripped AI junk, and the host's simplify or
+   code-review cleanup ran if it has one. Then:
+   - minimize reader load: one-caller wrappers collapsed, layers cut, mutable scope shrunk
+   - subtract before you add: whatever the change no longer needs is deleted
+2. **One idea per PR.** A diff with more than one idea a reviewer can hold at once was split on
+   real seams: a migration alone, read before write, replacement before removal, independent
+   pieces. Each split is its own stacked PR with its own proof.
+3. **Commits read as a story.** Each commit builds and passes on its own.
+
+Every change Simplify made was re-proven with `atlas proof` before Review.
 
 ## 3. Write the PR body
 
