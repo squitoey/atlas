@@ -68,19 +68,38 @@ The plugin in `plugin/` also carries skills:
 
 ## Prove tests passed without rerunning them in CI
 
-`atlas proof` runs the one command in `.atlas/test` on a clean, committed tree. If it passes, it
-records a note on that tree in `refs/notes/proof`. A failing run records nothing.
+`atlas proof` runs a test command from `.atlas/test` on a clean, committed tree. If it passes, it
+records the pass on that tree in `refs/notes/proof`. A failing run records nothing.
 
-```sh
-atlas proof                 # run the tests, record a pass for HEAD's tree
-atlas proof push origin     # merge in the remote's notes, then push them
-atlas proof fetch origin    # fetch the remote's notes
-atlas proof verify [rev]    # exit 1 unless rev's tree has a passing note
+`.atlas/test` holds either one command line, used at every level, or one line per level, from
+quickest to most thorough:
+
+```text
+fast go test -short ./...
+full go test ./...
+deep go test -tags integration ./...
 ```
 
-The pre-push hook runs `atlas proof` and `atlas proof push`. CI fetches the notes and runs
-`atlas proof verify` on the pull request's head, so a change whose tree was never tested
-locally cannot merge. Proof is keyed by tree, so a rebase with no content change keeps it.
+A file with level lines must name all three.
+
+```sh
+atlas proof [--level l]                # run level l (default fast), record the pass for HEAD's tree
+atlas proof verify [--level l] [rev]   # exit 1 unless rev's tree passed at level l or higher
+atlas proof red [--base rev] <test>... # record that these tests fail before the fix
+atlas proof verify --red [rev]         # exit 1 unless rev's tree has a red proof
+atlas proof push origin                # merge in the remote's notes, then push them
+atlas proof fetch origin               # fetch the remote's notes
+```
+
+`atlas proof red` shows a bug fix's test catches the bug. In a temporary worktree at the commit
+before the fix (`HEAD^`, or `--base`), it copies in only the named test files from HEAD and runs
+the `fast` command. It records a red proof on HEAD's tree only if that run fails. If the tests
+pass before the fix, they do not prove the bug, and it exits 1.
+
+The pre-push hook runs `atlas proof` and `atlas proof push`, so every pushed tree has a `fast`
+pass. CI fetches the notes and runs `atlas proof verify` on the pull request's head, so a change
+whose tree was never tested locally cannot merge. Proof is keyed by tree, so a rebase with no
+content change keeps it. Notes written before levels existed count as `fast` passes.
 
 ## Install the plugins
 

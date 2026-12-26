@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -10,7 +9,6 @@ import (
 	"github.com/squitoey/atlas/internal/gitscan"
 	"github.com/squitoey/atlas/internal/guard"
 	"github.com/squitoey/atlas/internal/lint"
-	"github.com/squitoey/atlas/internal/proof"
 	"github.com/squitoey/atlas/internal/terms"
 )
 
@@ -20,8 +18,15 @@ const usage = `usage:
   atlas terms history         refuse any commit message or added line, on any ref, that contains a private term
   atlas lint                  refuse comments and markdown outside the allowlist in this repository
   atlas guard                 answer a coding agent's PreToolUse hook: allow, or deny with the reason
-  atlas proof                 run .atlas/test on the committed tree and record a passing note
-  atlas proof verify [rev]    refuse a revision whose tree has no passing proof (default HEAD)
+  atlas proof [--level l]     run the .atlas/test command for level fast (default), full or deep
+                              on the committed tree and record a passing note at that level
+  atlas proof verify [--level l] [rev]
+                              refuse a revision whose tree has no pass at level l or higher (default fast, HEAD)
+  atlas proof verify --red [rev]
+                              refuse a revision whose tree has no red proof
+  atlas proof red [--base rev] <test>...
+                              run the fast command on the commit before the fix (default HEAD^) with only
+                              these test files from HEAD, and record a red proof only if it fails
   atlas proof push <remote>   merge in the remote's proof notes, then push them
   atlas proof fetch <remote>  fetch the remote's proof notes
   atlas version               print the version
@@ -41,47 +46,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runLint(stdout, stderr)
 	case len(args) == 1 && args[0] == "guard":
 		return runGuard(os.Stdin, stdout)
-	case len(args) == 1 && args[0] == "proof":
-		return runProofRecord(stdout, stderr)
-	case len(args) >= 2 && args[0] == "proof":
-		return runProof(args[1], args[2:], stdout, stderr)
-	}
-	fmt.Fprint(stderr, usage)
-	return 2
-}
-
-func runProofRecord(stdout, stderr io.Writer) int {
-	tree, err := proof.Run(".", stdout, stderr)
-	if errors.Is(err, proof.ErrFailed) {
-		fmt.Fprintln(stderr, "atlas proof:", err)
-		return 1
-	}
-	if err != nil {
-		fmt.Fprintln(stderr, "atlas proof:", err)
-		return 2
-	}
-	fmt.Fprintf(stdout, "atlas proof: pass recorded for tree %s\n", tree)
-	return 0
-}
-
-func runProof(mode string, rest []string, stdout, stderr io.Writer) int {
-	switch {
-	case mode == "verify" && len(rest) <= 1:
-		rev := "HEAD"
-		for _, r := range rest {
-			rev = r
-		}
-		tree, err := proof.Verify(".", rev)
-		if err != nil {
-			fmt.Fprintf(stderr, "atlas proof verify %s (tree %s): %v\n", rev, tree, err)
-			return 1
-		}
-		fmt.Fprintf(stdout, "atlas proof verify: %s (tree %s) has a passing proof\n", rev, tree)
-		return 0
-	case mode == "push" && len(rest) == 1:
-		return report(stderr, "atlas proof push", proof.Push(".", rest[0]))
-	case mode == "fetch" && len(rest) == 1:
-		return report(stderr, "atlas proof fetch", proof.Fetch(".", rest[0]))
+	case len(args) >= 1 && args[0] == "proof":
+		return runProof(args[1:], stdout, stderr)
 	}
 	fmt.Fprint(stderr, usage)
 	return 2
