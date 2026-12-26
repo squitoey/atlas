@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/squitoey/atlas/internal/checkout"
 	"github.com/squitoey/atlas/internal/gates"
 	"github.com/squitoey/atlas/internal/migration"
 	"github.com/squitoey/atlas/internal/notes"
@@ -72,7 +73,7 @@ func (s *Stager) PREvidence(ctx context.Context, ref string) (ev Evidence, err e
 	for _, e := range entries {
 		ev.Verdicts = append(ev.Verdicts, Verdict{Item: e.Item, Result: string(e.Result), By: e.By, Reasons: e.Reasons})
 	}
-	checkout, err := gates.Checkout(s.dir, pr.HeadSHA)
+	checkout, err := checkout.Detached(s.dir, pr.HeadSHA)
 	if err != nil {
 		return Evidence{}, err
 	}

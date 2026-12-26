@@ -227,7 +227,10 @@ JSON goes to stdout and the summary to stderr. It exits 2 on an error.
 ## Prove tests passed without rerunning them in CI
 
 `atlas proof` runs a test command from `.atlas/test` on a clean, committed tree. If it passes, it
-records the pass on that tree in `refs/notes/proof`. A failing run records nothing.
+records the pass on that tree in `refs/notes/proof`. A failing run records nothing. Given a
+revision, it proves that commit's tree: in place when it is the clean checkout, otherwise in a
+temporary detached worktree that it removes afterwards, so your working tree is never touched.
+A tree that already has a pass at the level, or a higher one, is not rerun.
 
 `.atlas/test` holds either one command line, used at every level, or one line per level, from
 quickest to most thorough:
@@ -241,7 +244,8 @@ deep go test -tags integration ./...
 A file with level lines must name all three.
 
 ```sh
-atlas proof [--level l]                # run level l (default fast), record the pass for HEAD's tree
+atlas proof [--level l] [rev]          # run level l (default fast) on rev (default the clean checkout), record the pass
+atlas proof [--level l] --pre-push     # prove every commit a pre-push hook names on stdin
 atlas proof verify [--level l] [rev]   # exit 1 unless rev's tree passed at level l or higher
 atlas proof red [--base rev] <test>... # record that these tests fail before the fix
 atlas proof verify --red [rev]         # exit 1 unless rev's tree has a red proof
@@ -254,9 +258,11 @@ before the fix (`HEAD^`, or `--base`), it copies in only the named test files fr
 the `fast` command. It records a red proof on HEAD's tree only if that run fails. If the tests
 pass before the fix, they do not prove the bug, and it exits 1.
 
-The pre-push hook runs `atlas proof` and `atlas proof push`, so every pushed tree has a `fast`
-pass. CI fetches the notes and runs `atlas proof verify` on the pull request's head, so a change
-whose tree was never tested locally cannot merge. Proof is keyed by tree, so a rebase with no
+The pre-push hook runs `atlas proof --pre-push` with the lines git gives it, one per pushed ref,
+and then `atlas proof push`, so every pushed tree has a `fast` pass, whichever branch is checked
+out. It proves each pushed commit's tree once, and skips deletions and refs that are not commits.
+CI fetches the notes and runs `atlas proof verify` on the pull request's head, so a change whose
+tree was never tested locally cannot merge. Proof is keyed by tree, so a rebase with no
 content change keeps it. Notes written before levels existed count as `fast` passes.
 `atlas proof push` unions the lines of both sides' notes, so passes that two clones record on the
 same tree both survive.

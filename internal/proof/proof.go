@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/squitoey/atlas/internal/checkout"
 	"github.com/squitoey/atlas/internal/notes"
 )
 
@@ -25,34 +26,96 @@ var (
 )
 
 func Run(dir string, stdout, stderr io.Writer) (string, error) {
-	return RunLevel(dir, Fast, stdout, stderr)
+	outcome, err := RunLevel(dir, Fast, stdout, stderr)
+	return outcome.Tree, err
 }
 
 func Verify(dir, rev string) (string, error) {
 	return VerifyLevel(dir, rev, Fast)
 }
 
-func RunLevel(dir string, level Level, stdout, stderr io.Writer) (string, error) {
+func RunLevel(dir string, level Level, stdout, stderr io.Writer) (Outcome, error) {
 	if err := requireClean(dir); err != nil {
-		return "", err
+		return Outcome{}, err
 	}
-	command, err := testCommand(dir, level)
+	return ProveRev(dir, "HEAD", level, stdout, stderr)
+}
+
+type Outcome struct {
+	Tree    string
+	Skipped bool
+}
+
+func ProveRev(dir, rev string, level Level, stdout, stderr io.Writer) (Outcome, error) {
+	commit, err := git(dir, "rev-parse", "--verify", "--end-of-options", rev+"^{commit}")
 	if err != nil {
-		return "", err
+		return Outcome{}, fmt.Errorf("%s is not a commit: %w", rev, err)
 	}
-	tree, err := treeOf(dir, "HEAD")
+	tree, err := treeOf(dir, commit)
 	if err != nil {
-		return "", err
-	}
-	if err := runCommand(dir, dir, command, stdout, stderr); err != nil {
-		return "", fmt.Errorf("%w: %w", ErrFailed, err)
+		return Outcome{}, err
 	}
 	n, _ := readNote(dir, tree)
+	if n.passedAt(level) {
+		return Outcome{Tree: tree, Skipped: true}, nil
+	}
+	inPlace, err := isCheckedOut(dir, tree)
+	if err != nil {
+		return Outcome{}, err
+	}
+	var command string
+	if inPlace {
+		command, err = runLevelIn(dir, dir, level, stdout, stderr)
+	} else {
+		command, err = runLevelDetached(dir, commit, level, stdout, stderr)
+	}
+	if err != nil {
+		return Outcome{}, err
+	}
 	n.passes[level] = command
 	if err := writeNote(dir, n); err != nil {
+		return Outcome{}, err
+	}
+	return Outcome{Tree: tree}, nil
+}
+
+func isCheckedOut(dir, tree string) (bool, error) {
+	head, err := treeOf(dir, "HEAD")
+	if err != nil {
+		return false, err
+	}
+	if head != tree {
+		return false, nil
+	}
+	status, err := git(dir, "status", "--porcelain")
+	if err != nil {
+		return false, err
+	}
+	return status == "", nil
+}
+
+func runLevelDetached(dir, commit string, level Level, stdout, stderr io.Writer) (command string, err error) {
+	tree, err := checkout.Detached(dir, commit)
+	if err != nil {
 		return "", err
 	}
-	return tree, nil
+	defer func() {
+		if rmErr := tree.Remove(); err == nil {
+			err = rmErr
+		}
+	}()
+	return runLevelIn(dir, tree.Dir(), level, stdout, stderr)
+}
+
+func runLevelIn(repo, workdir string, level Level, stdout, stderr io.Writer) (string, error) {
+	command, err := testCommand(workdir, level)
+	if err != nil {
+		return "", err
+	}
+	if err := runCommand(repo, workdir, command, stdout, stderr); err != nil {
+		return "", fmt.Errorf("%w: %w", ErrFailed, err)
+	}
+	return command, nil
 }
 
 func VerifyLevel(dir, rev string, level Level) (string, error) {

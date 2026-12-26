@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/squitoey/atlas/internal/checkout"
 	"github.com/squitoey/atlas/internal/claims"
 	"github.com/squitoey/atlas/internal/migration"
 	"github.com/squitoey/atlas/internal/notes"
@@ -106,7 +107,7 @@ type evaluation struct {
 	ownersFound   bool
 	migrationsSet bool
 	policyChanges []string
-	head          *HeadTree
+	head          *checkout.Tree
 }
 
 func evaluate(ctx context.Context, repoDir string, client Client, pr PR) (results []Result, policy Policy, err error) {
@@ -126,7 +127,7 @@ func evaluate(ctx context.Context, repoDir string, client Client, pr PR) (result
 	if err := e.changedPolicy(); err != nil {
 		return nil, Policy{}, err
 	}
-	if e.head, err = Checkout(repoDir, pr.HeadSHA); err != nil {
+	if e.head, err = checkout.Detached(repoDir, pr.HeadSHA); err != nil {
 		return nil, Policy{}, err
 	}
 	defer func() {
@@ -246,11 +247,11 @@ func (e *evaluation) verdict() Result {
 }
 
 func (e *evaluation) claims() Result {
-	dir, err := repoconfig.EvidenceDir(e.head.dir)
+	dir, err := repoconfig.EvidenceDir(e.head.Dir())
 	if err != nil {
 		return missing(Claims, "%v", err)
 	}
-	findings := claims.Check([]byte(e.pr.Body), claims.Options{Root: e.head.dir, EvidenceDir: dir})
+	findings := claims.Check([]byte(e.pr.Body), claims.Options{Root: e.head.Dir(), EvidenceDir: dir})
 	if len(findings) == 0 {
 		return ok(Claims, "no claim of breadth in the pull request body lacks the cases checked")
 	}
@@ -262,7 +263,7 @@ func (e *evaluation) claims() Result {
 }
 
 func (e *evaluation) migration(approved bool) (Result, bool) {
-	_, err := os.Stat(filepath.Join(e.head.dir, migration.ConfigPath))
+	_, err := os.Stat(filepath.Join(e.head.Dir(), migration.ConfigPath))
 	atHead := err == nil
 	if !atHead && !e.migrationsSet {
 		return ok(Migration, "no %s on %s or at the head, so the gate is off", migration.ConfigPath, e.where()), false
@@ -270,7 +271,7 @@ func (e *evaluation) migration(approved bool) (Result, bool) {
 	if !atHead {
 		return missing(Migration, "%s is on %s but the head removes it; the gate stays on", migration.ConfigPath, e.where()), true
 	}
-	g, err := migration.Open(e.head.dir, e.pr.BaseSHA)
+	g, err := migration.Open(e.head.Dir(), e.pr.BaseSHA)
 	if err != nil {
 		return missing(Migration, "atlas migration check failed: %v", err), true
 	}
@@ -284,7 +285,7 @@ func (e *evaluation) migration(approved bool) (Result, bool) {
 		return missing(Migration, "no %s names the folder that holds %s", repoconfig.EvidenceConfig, Prosecution), true
 	}
 	name := g.EvidenceDir + "/" + Prosecution
-	body, err := os.ReadFile(filepath.Join(e.head.dir, filepath.FromSlash(name)))
+	body, err := os.ReadFile(filepath.Join(e.head.Dir(), filepath.FromSlash(name)))
 	if errors.Is(err, fs.ErrNotExist) {
 		return missing(Migration, "no %s at the head; run the migration prosecutor", name), true
 	}

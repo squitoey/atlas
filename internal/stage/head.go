@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/squitoey/atlas/internal/checkout"
 	"github.com/squitoey/atlas/internal/claims"
 	"github.com/squitoey/atlas/internal/gates"
 	"github.com/squitoey/atlas/internal/lint"
@@ -99,7 +100,7 @@ func (s *Stager) headOf(ctx context.Context, r *Report, l link) (out []Gate, err
 	if err := s.fetchNotes(); err != nil {
 		return nil, err
 	}
-	checkout, err := gates.Checkout(s.dir, h.sha)
+	checkout, err := checkout.Detached(s.dir, h.sha)
 	if err != nil {
 		return nil, err
 	}
