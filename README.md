@@ -185,6 +185,27 @@ The plugin in `plugin/` also carries skills:
   already knows, files one issue per new root cause with the correlated finding from the other
   tool in the same issue, and then asks the owner what should work better and turns each
   answer into a check with a fixture.
+- `bug`: from the owner's report to an issue, a reproduction and a test that failed before the
+  fix, recorded with `atlas proof red`, then the runner.
+- `feature`: from an idea to an approved `atlas:spec` comment, a design, sub-issues with
+  `Depends on` lines and a `feature/<n>` branch, then the runner.
+- `atlas`: the runner. It reads each node's next gate from `atlas stage --tree`, runs the skill
+  that clears it, and keeps going until the tree is closed. A stop case becomes one
+  `atlas:question` comment, and the rest of the tree carries on.
+
+### Start work
+
+Plugin skills are invoked as `/<plugin>:<skill>`:
+
+```text
+/atlas:bug the export button returns a 500 on the reports page, it should download a CSV
+/atlas:feature let an owner pause a schedule without deleting it
+/atlas:atlas #42
+/atlas:atlas
+```
+
+`/atlas:atlas #42` works issue 42's whole tree; with no argument it lists every open question
+and every tree in flight.
 
 ## Sweep errors and product analytics
 
