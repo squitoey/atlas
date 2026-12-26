@@ -41,6 +41,25 @@ atlas terms history         # every commit message and added line, on every ref
 
 Each finding names the file, the line, the rule and the reason. It exits 1 on findings.
 
+## Back every claim of support with the cases checked
+
+`atlas claims <file>` reads a markdown file, such as a pull request body, and finds claims of
+breadth: "supports all", "works for all", "works for every", "every <noun>", "all <noun>
+types", "any <noun>", "everywhere", "all flows", "no matter which", "in every case". Case is
+ignored; code fences and inline code are skipped.
+
+A claim passes only when the list or table right after it names the cases checked, and every
+case carries evidence: a markdown link, an `http(s)` URL, or a repository path with a `/`,
+in backticks or ending in a file extension or `/`. A claim inside a list item needs its cases
+as nested items. If `.atlas/evidence` names one folder, a path or link target must point at
+something that exists inside it.
+
+```text
+body.md:3: claims: "works for every" is not followed by the cases checked, each with evidence
+```
+
+It exits 1 on findings, 0 when clean, and 2 on an error.
+
 ## Guard what a coding agent runs
 
 `atlas guard` is a Claude Code `PreToolUse` hook. It reads the hook input on stdin. It stays
