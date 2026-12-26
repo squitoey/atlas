@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/squitoey/atlas/internal/migration"
+	"github.com/squitoey/atlas/internal/repoconfig"
 	"github.com/squitoey/atlas/internal/schema"
 )
 
@@ -102,7 +103,7 @@ func runCensus(flags censusFlags, stdout, stderr io.Writer) int {
 
 func writeCensus(census schema.Census, out string, stdout io.Writer) (string, error) {
 	if out == "" {
-		dir, err := migration.EvidenceDir(".")
+		dir, err := repoconfig.EvidenceDir(".")
 		if err != nil {
 			return "", err
 		}

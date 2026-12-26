@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/squitoey/atlas/internal/repoconfig"
 	"github.com/squitoey/atlas/internal/schema"
 )
 
@@ -64,13 +65,13 @@ func (g *Gate) loadSidecars(root string) error {
 		}
 		g.Debt = &debt
 	}
-	glossary, err := GlossaryFile(root)
+	glossary, err := repoconfig.GlossaryFile(root)
 	if err != nil || glossary == "" {
 		return err
 	}
 	text, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(glossary)))
 	if err != nil {
-		return fmt.Errorf("%s names %s: %w", GlossaryConfig, glossary, err)
+		return fmt.Errorf("%s names %s: %w", repoconfig.GlossaryConfig, glossary, err)
 	}
 	g.Glossary, g.GlossaryPath = schema.ParseGlossary(string(text)), glossary
 	return nil

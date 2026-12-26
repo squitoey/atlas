@@ -6,6 +6,7 @@ import (
 
 	"github.com/squitoey/atlas/internal/lint"
 	"github.com/squitoey/atlas/internal/lint/baseline"
+	"github.com/squitoey/atlas/internal/lint/rule"
 )
 
 func runLint(rest []string, stdout, stderr io.Writer) int {
@@ -18,6 +19,10 @@ func runLint(rest []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(stderr, "atlas lint:", err)
 		return 2
+	}
+	findings, notices := splitNotices(findings)
+	for _, n := range notices {
+		fmt.Fprintln(stdout, n.Message)
 	}
 	if write {
 		if err := baseline.Write(".", findings); err != nil {
@@ -49,4 +54,15 @@ func runLint(rest []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+func splitNotices(all []rule.Finding) (findings, notices []rule.Finding) {
+	for _, f := range all {
+		if f.Notice {
+			notices = append(notices, f)
+		} else {
+			findings = append(findings, f)
+		}
+	}
+	return findings, notices
 }

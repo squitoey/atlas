@@ -17,9 +17,7 @@ import (
 )
 
 const (
-	ConfigPath     = ".atlas/migrations"
-	EvidenceConfig = ".atlas/evidence"
-	GlossaryConfig = ".atlas/glossary"
+	ConfigPath = ".atlas/migrations"
 )
 
 type Config struct {
@@ -194,40 +192,4 @@ func (c *Config) Schema(files map[string]string) *schema.Schema {
 		sources = append(sources, schema.Source{Path: e.path, Body: files[e.path]})
 	}
 	return schema.Build(sources)
-}
-
-func EvidenceDir(root string) (string, error) {
-	return onePath(root, EvidenceConfig, "evidence folder")
-}
-
-func GlossaryFile(root string) (string, error) {
-	return onePath(root, GlossaryConfig, "glossary file")
-}
-
-func onePath(root, config, what string) (string, error) {
-	body, err := os.ReadFile(filepath.Join(root, config))
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
-	}
-	if err != nil {
-		return "", err
-	}
-	var paths []string
-	for l := range strings.Lines(string(body)) {
-		if p := strings.TrimSpace(l); p != "" {
-			paths = append(paths, p)
-		}
-	}
-	switch len(paths) {
-	case 0:
-		return "", nil
-	case 1:
-	default:
-		return "", fmt.Errorf("%s names %d paths; it takes one %s", config, len(paths), what)
-	}
-	p := path.Clean(strings.TrimPrefix(paths[0], "./"))
-	if path.IsAbs(p) || p == "." || p == ".." || strings.HasPrefix(p, "../") {
-		return "", fmt.Errorf("%s must name a %s inside the repository, got %q", config, what, paths[0])
-	}
-	return p, nil
 }

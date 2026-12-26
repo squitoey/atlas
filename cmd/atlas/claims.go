@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/squitoey/atlas/internal/claims"
+	"github.com/squitoey/atlas/internal/repoconfig"
 )
 
 func runClaims(rest []string, stdout, stderr io.Writer) int {
@@ -14,7 +15,7 @@ func runClaims(rest []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	file := rest[0]
-	dir, err := claims.LoadEvidenceDir(".")
+	dir, err := repoconfig.EvidenceDir(".")
 	if err != nil {
 		fmt.Fprintln(stderr, "atlas claims:", err)
 		return 2
