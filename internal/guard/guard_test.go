@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/squitoey/atlas/internal/guard"
@@ -71,6 +72,23 @@ func TestAllowsTheNearMissesBecauseTheGuardMustNotBlockOrdinaryWork(t *testing.T
 	} {
 		if got := guard.Check(command, "", production); got.Deny {
 			t.Errorf("%q: denied by %s, want allowed", command, got.Rule)
+		}
+	}
+}
+
+func TestAtlasMergeIsAllowedBecauseItIsTheOnlyRouteToMerge(t *testing.T) {
+	for _, command := range []string{`atlas merge 12`, `atlas merge 12 --dry-run`, `go run ./cmd/atlas merge https://github.com/o/r/pull/12`} {
+		if got := guard.Check(command, "", production); got.Deny {
+			t.Errorf("%q: denied by %s, want allowed", command, got.Rule)
+		}
+	}
+}
+
+func TestTheGhMergeRefusalPointsToAtlasMerge(t *testing.T) {
+	for _, command := range []string{`gh pr merge 12 --squash`, `gh api -X PUT repos/o/r/pulls/12/merge`} {
+		got := guard.Check(command, "", production)
+		if !got.Deny || got.Rule != "no-merge" || !strings.Contains(got.Reason, "use atlas merge") {
+			t.Errorf("%q: got %+v, want a no-merge refusal that says use atlas merge", command, got)
 		}
 	}
 }

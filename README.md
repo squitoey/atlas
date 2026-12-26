@@ -117,7 +117,8 @@ default the remote's default branch. A change that touches no migration prints
 - a change to, or removal of, an existing migration: only new files are allowed
 - a new table whose closest census match is in a schema debt group
 
-When it passes, it writes the census.
+Files inside the folder `.atlas/evidence` names, such as the census and the prosecution, may
+ship with the migration. When it passes, it writes the census.
 
 `atlas schema census [--base <rev>] [--out <file>]` builds the schema from every migration
 file, in version order: SQL in `.sql` files and in the string literals of any language
@@ -153,7 +154,8 @@ fails with `schema-debt` when it is above `total`, and prints
 `atlas guard` is a Claude Code `PreToolUse` hook. It reads the hook input on stdin. It stays
 silent to allow a command, or prints a deny decision whose reason names the rule:
 
-- `no-merge`: no `gh pr merge`, merge API calls, or pushes to `main` or `master`
+- `no-merge`: no `gh pr merge`, merge API calls, or pushes to `main` or `master`; merge with
+  `atlas merge`, which the guard allows
 - direct push: a plain push to a branch named in `.atlas/direct-push`, one per line, is allowed
   when the repository the push runs in (the session directory, `git -C <path>`, or a
   `cd <path> &&` before it) has that file on its remote default branch (`origin/HEAD`, else
@@ -244,6 +246,47 @@ The plugin's `verifier` agent starts cold, reads the diff, the proof notes, the 
 the pull request body, reruns nothing that has proof, and records the verdict. The `critic`
 agent argues the case against the change and hands its findings to the verifier; it never
 records a verdict.
+
+## Merge only when every gate holds
+
+`atlas merge <pr-number|url> [--dry-run]` is the one route to merge. Run it in a clone of the
+pull request's repository. It fetches the default branch, the base, the pull request's head and
+the proof and verdict notes from `origin`, then checks each gate at the head commit and prints
+one `ok <gate>: <reason>` or `missing <gate>: <reason>` line per gate:
+
+- `ci`: every check run and commit status on the head completed with success, neutral or
+  skipped, and there is at least one
+- `proof`: the head's tree passed at the level the base needs: the first `level` line in
+  `.atlas/merge` whose glob matches the base, else `deep` into the default branch and `full`
+  into any other branch
+- `verdict`: the head's tree is `accepted` for every item
+- `claims`: the pull request body passes `atlas claims`, with evidence paths read at the head
+- `migration`: when `.atlas/migrations` is on the default branch or at the head, either the
+  change has no migration, or it passes `atlas migration check` against the base, the head's
+  `migration-prosecution.md` in the evidence folder ends with the line `NEEDED`, and an owner
+  approved the head
+- `owner-approval`: needed when the change has a migration, when a `feature/*` branch merges
+  into the default branch, when an `approve <branch-glob>` line in `.atlas/merge` matches the
+  base, or when the change edits `.atlas/merge`, `.atlas/owners` or `.atlas/migrations`. It
+  counts a review that approves the head commit itself, by a login in `.atlas/owners`, and only
+  if that owner's latest review is the approval. The pull request's author and the account
+  running `atlas merge` never count
+
+`.atlas/merge` and `.atlas/owners` are read from the remote default branch, never from the
+working tree or the pull request, so a change cannot lower its own bar. `.atlas/owners` holds
+one login per line.
+
+```text
+level feature/* full
+approve release/*
+method squash
+```
+
+With any gate missing it exits 1 and merges nothing. With every gate held it runs the merge
+with `--match-head-commit`, so a push after the check makes GitHub refuse it, using `method`
+from `.atlas/merge` (`squash`, `merge` or `rebase`; default `squash`). `--dry-run` checks and
+never merges. An error, such as a closed pull request or a head that moved while it was read,
+exits 2.
 
 ## Install the plugins
 
