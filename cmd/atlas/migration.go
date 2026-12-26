@@ -13,7 +13,7 @@ import (
 	"github.com/squitoey/atlas/internal/schema"
 )
 
-const censusReport = "migration-census.md"
+const censusReport = migration.CensusReport
 
 func runMigration(command string, rest []string, stdout, stderr io.Writer) int {
 	flags, err := parseFlags(rest, command == "schema census")

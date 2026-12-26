@@ -17,7 +17,8 @@ import (
 )
 
 const (
-	ConfigPath = ".atlas/migrations"
+	ConfigPath   = ".atlas/migrations"
+	CensusReport = "migration-census.md"
 )
 
 type Config struct {
