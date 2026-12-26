@@ -15,5 +15,8 @@
 /internal/lint/ @squitoey
 /internal/guard/ @squitoey
 /internal/proof/ @squitoey
+/internal/notes/ @squitoey
+/internal/verdict/ @squitoey
+/plugin/agents/ @squitoey
 /.claude-plugin/ @squitoey
 /.goreleaser.yaml @squitoey

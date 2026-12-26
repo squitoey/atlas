@@ -1,40 +1,42 @@
 package proof
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/squitoey/atlas/internal/notes"
 )
 
 const (
 	Ref         = "refs/notes/proof"
 	TestCommand = ".atlas/test"
-	header      = "atlas proof v1"
-	remoteRef   = "refs/notes/proof-remote"
 )
 
 var (
 	ErrDirty   = errors.New("the working tree has changes; commit them first, so the proof matches a tree a reviewer can see")
 	ErrFailed  = errors.New("tests failed; no proof written")
 	ErrNoProof = errors.New("no passing proof for this tree; run `atlas proof` and push " + Ref)
+	ErrNoRed   = errors.New("no red proof for this tree; run `atlas proof red <test>...` and push " + Ref)
 )
 
 func Run(dir string, stdout, stderr io.Writer) (string, error) {
-	status, err := git(dir, "status", "--porcelain")
-	if err != nil {
+	return RunLevel(dir, Fast, stdout, stderr)
+}
+
+func Verify(dir, rev string) (string, error) {
+	return VerifyLevel(dir, rev, Fast)
+}
+
+func RunLevel(dir string, level Level, stdout, stderr io.Writer) (string, error) {
+	if err := requireClean(dir); err != nil {
 		return "", err
 	}
-	if status != "" {
-		return "", ErrDirty
-	}
-	command, err := testCommand(dir)
+	command, err := testCommand(dir, level)
 	if err != nil {
 		return "", err
 	}
@@ -42,69 +44,72 @@ func Run(dir string, stdout, stderr io.Writer) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	env, err := withoutRepositoryEnv(dir)
-	if err != nil {
-		return "", err
-	}
-	cmd := exec.Command("sh", "-c", command)
-	cmd.Dir = dir
-	cmd.Env = env
-	cmd.Stdout = stdout
-	cmd.Stderr = stderr
-	if err := cmd.Run(); err != nil {
+	if err := runCommand(dir, dir, command, stdout, stderr); err != nil {
 		return "", fmt.Errorf("%w: %w", ErrFailed, err)
 	}
-	note := fmt.Sprintf("%s\ntree %s\nresult pass\ncommand %s\n", header, tree, command)
-	if _, err := git(dir, "notes", "--ref="+Ref, "add", "-f", "-m", note, tree); err != nil {
+	n, _ := readNote(dir, tree)
+	n.passes[level] = command
+	if err := writeNote(dir, n); err != nil {
 		return "", err
 	}
 	return tree, nil
 }
 
-func Verify(dir, rev string) (string, error) {
+func VerifyLevel(dir, rev string, level Level) (string, error) {
 	tree, err := treeOf(dir, rev)
 	if err != nil {
 		return "", err
 	}
-	note, err := git(dir, "notes", "--ref="+Ref, "show", tree)
-	if err != nil {
-		return tree, ErrNoProof
-	}
-	lines := strings.Split(strings.TrimSpace(note), "\n")
-	if len(lines) < 3 || lines[0] != header || lines[1] != "tree "+tree || lines[2] != "result pass" {
-		return tree, ErrNoProof
+	n, ok := readNote(dir, tree)
+	if !ok || !n.passedAt(level) {
+		return tree, fmt.Errorf("%w; it needs a pass at level %s or higher", ErrNoProof, level)
 	}
 	return tree, nil
 }
 
-func Push(dir, remote string) error {
-	if _, err := git(dir, "fetch", "-q", remote, "+"+Ref+":"+remoteRef); err == nil {
-		if _, err := git(dir, "notes", "--ref="+Ref, "merge", "-q", "-s", "ours", remoteRef); err != nil {
-			return err
-		}
+func VerifyRed(dir, rev string) (string, error) {
+	tree, err := treeOf(dir, rev)
+	if err != nil {
+		return "", err
 	}
-	_, err := git(dir, "push", "-q", "--no-verify", remote, Ref+":"+Ref)
-	return err
+	n, ok := readNote(dir, tree)
+	if !ok || n.red == "" {
+		return tree, ErrNoRed
+	}
+	return tree, nil
+}
+
+func requireClean(dir string) error {
+	status, err := git(dir, "status", "--porcelain")
+	if err != nil {
+		return err
+	}
+	if status != "" {
+		return ErrDirty
+	}
+	return nil
+}
+
+func runCommand(repo, workdir, command string, stdout, stderr io.Writer) error {
+	env, err := withoutRepositoryEnv(repo)
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command("sh", "-c", command)
+	cmd.Dir = workdir
+	cmd.Env = env
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
+	return cmd.Run()
+}
+
+func Push(dir, remote string) error {
+	return notes.Push(dir, remote, Ref)
 }
 
 func Fetch(dir, remote string) error {
 	_, err := git(dir, "fetch", "-q", remote, "+"+Ref+":"+Ref)
 	return err
-}
-
-func testCommand(dir string) (string, error) {
-	body, err := os.ReadFile(filepath.Join(dir, TestCommand))
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("no %s: write the command that runs this repository's tests there", TestCommand)
-	}
-	if err != nil {
-		return "", err
-	}
-	command := strings.TrimSpace(string(body))
-	if command == "" || strings.Contains(command, "\n") {
-		return "", fmt.Errorf("%s must hold exactly one command line", TestCommand)
-	}
-	return command, nil
 }
 
 func withoutRepositoryEnv(dir string) ([]string, error) {
@@ -128,13 +133,5 @@ func treeOf(dir, rev string) (string, error) {
 }
 
 func git(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
-	}
-	return strings.TrimSpace(stdout.String()), nil
+	return notes.Git(dir, args...)
 }

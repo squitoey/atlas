@@ -4,3 +4,4 @@ gitleaks git --redact --no-banner
 go run ./cmd/atlas terms history
 go run ./cmd/atlas proof
 go run ./cmd/atlas proof push "$1"
+go run ./cmd/atlas verdict push "$1"

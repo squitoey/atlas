@@ -94,25 +94,76 @@ The plugin in `plugin/` also carries skills:
 
 ## Prove tests passed without rerunning them in CI
 
-`atlas proof` runs the one command in `.atlas/test` on a clean, committed tree. If it passes, it
-records a note on that tree in `refs/notes/proof`. A failing run records nothing.
+`atlas proof` runs a test command from `.atlas/test` on a clean, committed tree. If it passes, it
+records the pass on that tree in `refs/notes/proof`. A failing run records nothing.
 
-```sh
-atlas proof                 # run the tests, record a pass for HEAD's tree
-atlas proof push origin     # merge in the remote's notes, then push them
-atlas proof fetch origin    # fetch the remote's notes
-atlas proof verify [rev]    # exit 1 unless rev's tree has a passing note
+`.atlas/test` holds either one command line, used at every level, or one line per level, from
+quickest to most thorough:
+
+```text
+fast go test -short ./...
+full go test ./...
+deep go test -tags integration ./...
 ```
 
-The pre-push hook runs `atlas proof` and `atlas proof push`. CI fetches the notes and runs
-`atlas proof verify` on the pull request's head, so a change whose tree was never tested
-locally cannot merge. Proof is keyed by tree, so a rebase with no content change keeps it.
+A file with level lines must name all three.
+
+```sh
+atlas proof [--level l]                # run level l (default fast), record the pass for HEAD's tree
+atlas proof verify [--level l] [rev]   # exit 1 unless rev's tree passed at level l or higher
+atlas proof red [--base rev] <test>... # record that these tests fail before the fix
+atlas proof verify --red [rev]         # exit 1 unless rev's tree has a red proof
+atlas proof push origin                # merge in the remote's notes, then push them
+atlas proof fetch origin               # fetch the remote's notes
+```
+
+`atlas proof red` shows a bug fix's test catches the bug. In a temporary worktree at the commit
+before the fix (`HEAD^`, or `--base`), it copies in only the named test files from HEAD and runs
+the `fast` command. It records a red proof on HEAD's tree only if that run fails. If the tests
+pass before the fix, they do not prove the bug, and it exits 1.
+
+The pre-push hook runs `atlas proof` and `atlas proof push`, so every pushed tree has a `fast`
+pass. CI fetches the notes and runs `atlas proof verify` on the pull request's head, so a change
+whose tree was never tested locally cannot merge. Proof is keyed by tree, so a rebase with no
+content change keeps it. Notes written before levels existed count as `fast` passes.
+`atlas proof push` unions the lines of both sides' notes, so passes that two clones record on the
+same tree both survive.
+
+## Record a reviewer's verdict on a tree
+
+`atlas verdict` records whether a reviewer accepted or rejected one work item's change, in
+`refs/notes/verdict` on the tree it reviewed. Like proof, a verdict is keyed by tree: a new
+commit that changes the tree has no verdict, so an old verdict never counts for new code.
+
+```sh
+atlas verdict record accepted|rejected --item <id> --by <agent> --reasons <file> [rev]
+atlas verdict verify [--item <id>] [rev]   # exit 1 unless rev's tree is accepted
+atlas verdict show [rev]                   # print the note
+atlas verdict rejections --item <id>       # how many trees of this item were rejected
+atlas verdict push origin                  # merge in the remote's notes, then push them
+atlas verdict fetch origin                 # merge in the remote's notes
+```
+
+`record` needs a clean, committed tree, and takes one reason per non-empty line of the file, so
+keep the file outside the repository. One tree can hold verdicts for several items. A newer
+record for the same item replaces the older one; when a merge brings in two, the later one
+counts. `verify` without `--item` passes only when every item on the tree is accepted.
+
+Each rejection adds the tree to the item's count in `refs/notes/atlas-items`; a tree counts
+once. When an item has been rejected on two trees, `record` still writes the verdict, then exits
+3: that is a stop case, and the owner looks at the premise before anyone tries a third fix.
+The pre-push hook pushes both refs, and a failed push fails the push.
+
+The plugin's `verifier` agent starts cold, reads the diff, the proof notes, the evidence and
+the pull request body, reruns nothing that has proof, and records the verdict. The `critic`
+agent argues the case against the change and hands its findings to the verifier; it never
+records a verdict.
 
 ## Install the plugins
 
 The repository is a Claude Code plugin marketplace with three plugins:
 
-- `atlas`: the `atlas guard` hook, from `plugin/`
+- `atlas`: the `atlas guard` hook and the `verifier` and `critic` agents, from `plugin/`
 - `mattpocock-skills`: Matt Pocock's engineering skills, MIT, pinned to a release
 - `pstack`: Lauren Tan's pstack, ported to Claude Code, MIT, pinned to a commit
 
