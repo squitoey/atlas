@@ -1,0 +1,17 @@
+{
+  "id": 41,
+  "short_id": "aB3dE5fG",
+  "name": "Checkout completed",
+  "last_refresh": "2026-12-26T10:29:00Z",
+  "is_cached": false,
+  "result": [
+    {
+      "action": {"id": "checkout_completed", "type": "events", "order": 0, "name": "checkout_completed", "math": "total"},
+      "label": "checkout_completed",
+      "count": 575,
+      "data": [100, 100, 100, 100, 100, 70, 5],
+      "labels": ["20-Dec-2026", "21-Dec-2026", "22-Dec-2026", "23-Dec-2026", "24-Dec-2026", "25-Dec-2026", "26-Dec-2026"],
+      "days": ["2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"]
+    }
+  ]
+}

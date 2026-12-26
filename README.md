@@ -91,6 +91,48 @@ The plugin in `plugin/` also carries skills:
 - `check-understanding`: the user quizzes the agent on an area of their system. The agent
   answers from a claims sheet tagged by source, logs each correction, and writes the fixes to
   the glossary, ADRs, docs or memory only after the user agrees the model is right.
+- `maintain`: runs `atlas maintain sweep`, comments on the open issue for each finding it
+  already knows, files one issue per new root cause with the correlated finding from the other
+  tool in the same issue, and then asks the owner what should work better and turns each
+  answer into a check with a fixture.
+
+## Sweep errors and product analytics
+
+`atlas maintain sweep` reads the services a repository lists in `.atlas/maintain` and reports
+what went wrong in a window. It only sends GET requests.
+
+```text
+rollbar project <account>/<project>
+rollbar min-level warning
+rollbar environment production
+posthog host https://<analytics host>
+posthog project <id>
+posthog insight <id> <label>
+posthog drop-threshold 20%
+```
+
+`rollbar environment` and `posthog insight` may repeat; `min-level` defaults to `warning` and
+the threshold to 20%. A bad line fails with its line number. Tokens come only from the
+environment: `ATLAS_ROLLBAR_TOKEN`, a project access token with read scope, and
+`ATLAS_POSTHOG_TOKEN`, a personal API key that can read insights. A configured service with no
+token fails before any call, naming the variable.
+
+```sh
+atlas maintain sweep [--since 24h] [--out findings.json]
+```
+
+- Rollbar: the top active items report, filtered to the minimum level, with each item's
+  occurrences in the window. `--since` rounds up to whole hours, from 1 to 168.
+- PostHog: each insight's series, comparing its last complete window with the one before it.
+  A fall at or past the threshold is a finding. Insights must be trends, or funnels shown as
+  conversion over time.
+- A Rollbar item and a PostHog drop correlate when their windows overlap and the item's title
+  shares a word or path segment with the insight's label.
+
+Each finding has `source`, `key` (stable, such as `rollbar-item-<id>` or
+`posthog-insight-<id>`), `title`, `level`, `count`, `first_seen`, `last_seen`, `link` and
+`correlates`. With `--out` the JSON goes to the file and a summary to stdout; without it, the
+JSON goes to stdout and the summary to stderr. It exits 2 on an error.
 
 ## Prove tests passed without rerunning them in CI
 
