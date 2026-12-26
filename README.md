@@ -47,6 +47,10 @@ Each finding names the file, the line, the rule and the reason. It exits 1 on fi
 silent to allow a command, or prints a deny decision whose reason names the rule:
 
 - `no-merge`: no `gh pr merge`, merge API calls, or pushes to `main` or `master`
+- direct push: a plain push to a branch named in `.atlas/direct-push`, one per line, is allowed
+  when that file is in the repository the push runs in (the session directory, `git -C <path>`,
+  or a `cd <path> &&` before it); a forced or deleting push, or a path the guard cannot read, is
+  still refused
 - `no-stash`: no `git stash`, except `list` and `show`
 - `no-docker-prune`: no `docker ... prune`
 - `guarded-rm`: `rm` arguments are literal paths or start with `"${VAR:?}"`

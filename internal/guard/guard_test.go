@@ -43,7 +43,7 @@ func TestDeniesEachRuleWithItsReason(t *testing.T) {
 		{`sh -c "$SCRIPT"`, guard.Unreadable},
 		{`echo "unterminated`, guard.Unreadable},
 	} {
-		if got := guard.Check(tc.command, production); got != tc.want {
+		if got := guard.Check(tc.command, "", production); got != tc.want {
 			t.Errorf("%q: got %+v, want %+v", tc.command, got, tc.want)
 		}
 	}
@@ -69,7 +69,7 @@ func TestAllowsTheNearMissesBecauseTheGuardMustNotBlockOrdinaryWork(t *testing.T
 		`bash -c 'go test ./...'`,
 		``,
 	} {
-		if got := guard.Check(command, production); got.Deny {
+		if got := guard.Check(command, "", production); got.Deny {
 			t.Errorf("%q: denied by %s, want allowed", command, got.Rule)
 		}
 	}
