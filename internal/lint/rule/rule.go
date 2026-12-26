@@ -11,8 +11,13 @@ type Finding struct {
 	Line    int
 	Rule    string
 	Message string
+	Notice  bool
 }
 
 type Rule interface {
 	Check(f File) []Finding
+}
+
+type RepoRule interface {
+	CheckRepo(files []File) []Finding
 }

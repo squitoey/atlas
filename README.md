@@ -31,15 +31,43 @@ atlas terms history         # every commit message and added line, on every ref
 
 ## Keep code and docs from drifting
 
-`atlas lint` checks every tracked or new file in the repository, skipping `testdata/`:
+`atlas lint` checks every tracked or new file in the repository, skipping `testdata/` and
+`node_modules/`:
 
-- `no-comments` refuses Go comments. Tool directives, generated-file headers, and license
-  headers above the package clause are allowed.
+- `no-comments` refuses comments in Go, TypeScript, JavaScript and Java. Allowed: tool
+  directives (`//go:`, `//nolint`, `eslint-disable*`, `eslint-enable`, `@ts-expect-error`,
+  `prettier-ignore`, `biome-ignore`, `/// <reference`, `//# sourceMappingURL=`,
+  `//noinspection`, `CHECKSTYLE`, `NOSONAR`), license headers and generated-file headers at
+  the top of the file, and `/** @deprecated <reason> */`. `@ts-ignore` is refused; use
+  `@ts-expect-error`. Slashes inside strings, template literals, regexes, char literals and
+  Java text blocks are not comments.
 - `markdown-allowlist` refuses markdown other than `README.md`, `AGENTS.md`, a `CLAUDE.md`
   symlink, and `SKILL.md` and agent files under `plugin/`. A repository can allow more with
   globs, one per line, in `.atlas/markdown-allowlist`.
+- `strict-typescript` refuses a `tsconfig*.json` that neither extends a path ending in
+  `tsconfig.strict.json` (directly or through local `extends`) nor sets `strict`,
+  `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`,
+  `noPropertyAccessFromIndexSignature`, `noFallthroughCasesInSwitch` and
+  `useUnknownInCatchVariables`. As a backstop it refuses `as any`, `<any>`, `: any` and the
+  non-null assertions `x!.` and `x!)` in `.ts` and `.tsx` files outside fixture folders.
+  atlas ships the base config in `configs/tsconfig.strict.json` and an ESLint flat config,
+  `configs/eslint.strict.mjs`: typescript-eslint `strictTypeChecked`, no `any`, no non-null
+  assertions, no unsafe values, exhaustive switches, and no type assertions.
+- `test-behavior` refuses, in `*.test.ts(x)`, `*.spec.ts(x)`, `*Test.java`, `*Tests.java`
+  and `*IT.java`, a `vi.mock` or `jest.mock` of the test's own module, a Mockito mock or spy
+  of the class under test, and a file with test cases but no assertion.
+- `deprecated-callers` refuses any use, in another file of the same language, of a name
+  marked deprecated: Java `@Deprecated`, or `/** @deprecated */` before a TypeScript export.
+  It matches by name, so a different symbol with the same name counts too.
+- `schema-debt` refuses a rise in schema debt; see "Schema debt only shrinks".
 
 Each finding names the file, the line, the rule and the reason. It exits 1 on findings.
+
+To adopt atlas in a repository that already has findings, run `atlas lint --baseline-write`.
+It records each path and rule with its count in `.atlas/lint-baseline`. While that file
+exists, `atlas lint` fails only on a path and rule that is new or has more findings than its
+baseline, and prints `baseline can shrink:` for counts that dropped, so the file can be
+rewritten smaller.
 
 ## Back every claim of support with the cases checked
 
@@ -61,6 +89,64 @@ body.md:3: claims: "works for every" is not followed by the cases checked, each 
 ```
 
 It exits 1 on findings, 0 when clean, and 2 on an error.
+
+## Gate every migration
+
+`.atlas/migrations` turns the gate on. With no file, the gate is off.
+
+```text
+path db/migration/*.sql
+test db/migration-tests/**
+version ^V(\d+)__
+rollback (?m)^-- rollback
+```
+
+`path` lines are globs for the migration files, where `**` spans folders; `test` lines are
+globs for their tests. `version` is a regular expression with one capture group that reads the
+version from a file name. `rollback`, optional, is a regular expression every new migration
+must match.
+
+`atlas migration check [--base <rev>]` compares HEAD with its merge base with `<rev>`, by
+default the remote's default branch. A change that touches no migration prints
+`atlas migration: no migration in this change`. Otherwise it refuses, one line each, exit 1:
+
+- any changed file that is neither a migration nor a migration test: a migration ships alone
+- a new migration whose version is not above every version on the base, or that shares a
+  version with another new one
+- a new migration without the `rollback` match, when one is set
+- a change to, or removal of, an existing migration: only new files are allowed
+- a new table whose closest census match is in a schema debt group
+
+When it passes, it writes the census.
+
+`atlas schema census [--base <rev>] [--out <file>]` builds the schema from every migration
+file, in version order: SQL in `.sql` files and in the string literals of any language
+(`CREATE TABLE`, `ALTER TABLE ... ADD`, `DROP`, `RENAME`, foreign keys; backticks, quotes and
+`IF NOT EXISTS` are fine). For each table and column the change adds, it lists the five
+closest existing tables, scored from name tokens, shared columns and shared foreign key
+targets, with the reason. A score of 0.50 or more is a close match. If `.atlas/glossary` names
+a markdown file, it also lists the glossary terms (`**Term**` or headings) the new names match.
+The report goes to `--out`, else `migration-census.md` in the folder `.atlas/evidence` names,
+else stdout.
+
+The `migration-prosecutor` agent in `plugin/` reads the diff, the census and the glossary,
+argues the migration is unnecessary, and writes `NEEDED` or `NOT NEEDED` with its reasons to
+`migration-prosecution.md` in the evidence folder. It fails closed: need is proven, never
+assumed.
+
+### Schema debt only shrinks
+
+`.atlas/schema-debt` lists groups of tables that model one concept more than once, and the
+debt allowed:
+
+```text
+total 1
+group address: shipping_addresses customer_address
+```
+
+The debt is the sum, over groups, of the tables still in the schema minus one. `atlas lint`
+fails with `schema-debt` when it is above `total`, and prints
+`schema-debt can shrink: total <n>` when it is below, so the total can be lowered.
 
 ## Guard what a coding agent runs
 
