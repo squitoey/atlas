@@ -24,6 +24,10 @@ const usage = `usage:
   atlas proof verify [rev]    refuse a revision whose tree has no passing proof (default HEAD)
   atlas proof push <remote>   merge in the remote's proof notes, then push them
   atlas proof fetch <remote>  fetch the remote's proof notes
+  atlas migration check [--base <rev>]
+                              refuse a migration that does not ship alone, in version order, reversible, and outside schema debt; then write the census
+  atlas schema census [--base <rev>] [--out <file>]
+                              compare each new table and column with the existing schema and the glossary
   atlas version               print the version
 `
 
@@ -45,6 +49,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runProofRecord(stdout, stderr)
 	case len(args) >= 2 && args[0] == "proof":
 		return runProof(args[1], args[2:], stdout, stderr)
+	case len(args) >= 2 && (args[0] == "migration" || args[0] == "schema"):
+		return runMigration(args[0]+" "+args[1], args[2:], stdout, stderr)
 	}
 	fmt.Fprint(stderr, usage)
 	return 2
@@ -149,11 +155,17 @@ func runLint(stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "atlas lint:", err)
 		return 2
 	}
+	failed := 0
 	for _, f := range findings {
+		if f.Notice {
+			fmt.Fprintln(stdout, f.Message)
+			continue
+		}
+		failed++
 		fmt.Fprintf(stdout, "%s:%d: %s: %s\n", f.Path, f.Line, f.Rule, f.Message)
 	}
-	if len(findings) > 0 {
-		fmt.Fprintf(stderr, "atlas lint: %d finding(s)\n", len(findings))
+	if failed > 0 {
+		fmt.Fprintf(stderr, "atlas lint: %d finding(s)\n", failed)
 		return 1
 	}
 	return 0

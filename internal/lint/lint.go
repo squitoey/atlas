@@ -14,6 +14,7 @@ import (
 	"github.com/squitoey/atlas/internal/lint/markdown"
 	"github.com/squitoey/atlas/internal/lint/nocomments"
 	"github.com/squitoey/atlas/internal/lint/rule"
+	"github.com/squitoey/atlas/internal/lint/schemadebt"
 )
 
 const MarkdownAllowlist = ".atlas/markdown-allowlist"
@@ -24,11 +25,13 @@ func Run(root string) ([]rule.Finding, error) {
 		return nil, err
 	}
 	rules := []rule.Rule{nocomments.Rule{}, markdown.New(extra)}
+	repoRules := []rule.RepoRule{schemadebt.Rule{}}
 	names, err := gitscan.Files(root)
 	if err != nil {
 		return nil, err
 	}
 	var findings []rule.Finding
+	var files []rule.File
 	for _, name := range names {
 		if inTestdata(name) {
 			continue
@@ -40,9 +43,13 @@ func Run(root string) ([]rule.Finding, error) {
 		if err != nil {
 			return nil, err
 		}
+		files = append(files, f)
 		for _, r := range rules {
 			findings = append(findings, r.Check(f)...)
 		}
+	}
+	for _, r := range repoRules {
+		findings = append(findings, r.CheckRepo(files)...)
 	}
 	return findings, nil
 }
