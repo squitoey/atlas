@@ -18,6 +18,7 @@ const usage = `usage:
   atlas terms staged          refuse staged files that contain a private term
   atlas terms message <file>  refuse a commit message that contains a private term
   atlas terms history         refuse any commit message or added line, on any ref, that contains a private term
+  atlas claims <file>         refuse a claim of breadth not followed by the cases checked, each with evidence
   atlas lint                  refuse comments and markdown outside the allowlist in this repository
   atlas guard                 answer a coding agent's PreToolUse hook: allow, or deny with the reason
   atlas proof                 run .atlas/test on the committed tree and record a passing note
@@ -37,6 +38,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runTerms(args[1], args[2:], stdout, stderr)
 	case len(args) == 1 && args[0] == "version":
 		return runVersion(stdout)
+	case len(args) >= 1 && args[0] == "claims":
+		return runClaims(args[1:], stdout, stderr)
 	case len(args) == 1 && args[0] == "lint":
 		return runLint(stdout, stderr)
 	case len(args) == 1 && args[0] == "guard":
