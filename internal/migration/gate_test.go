@@ -78,6 +78,27 @@ func TestRefusesCodeShippedWithTheMigrationBecauseAMigrationShipsAlone(t *testin
 	wantOne(t, refusals(t, g), "src/Orders.java is neither a migration nor a migration test")
 }
 
+func TestEvidenceFilesShipWithTheMigrationBecauseTheMergeGateReadsTheProsecutionAtTheHead(t *testing.T) {
+	g := gate(t, []migration.Change{
+		{Status: 'A', Path: newMigration},
+		{Status: 'A', Path: "evidence/migration-prosecution.md"},
+		{Status: 'A', Path: "evidence/migration-census.md"},
+	}, baseFiles, with(baseFiles, newOrders))
+	g.EvidenceDir = "evidence"
+	if got := refusals(t, g); len(got) != 0 {
+		t.Fatalf("refusals %q, want none", got)
+	}
+}
+
+func TestAFileBesideTheEvidenceFolderStillCountsAsCode(t *testing.T) {
+	g := gate(t, []migration.Change{
+		{Status: 'A', Path: newMigration},
+		{Status: 'A', Path: "evidence-notes.md"},
+	}, baseFiles, with(baseFiles, newOrders))
+	g.EvidenceDir = "evidence"
+	wantOne(t, refusals(t, g), "evidence-notes.md is neither a migration nor a migration test")
+}
+
 func TestRefusesAVersionNotAboveTheBase(t *testing.T) {
 	name := "db/migration/V2_0__orders.sql"
 	g := gate(t, []migration.Change{{Status: 'A', Path: name}}, baseFiles,

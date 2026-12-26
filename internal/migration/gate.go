@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/squitoey/atlas/internal/repoconfig"
 	"github.com/squitoey/atlas/internal/schema"
@@ -25,6 +26,7 @@ type Gate struct {
 	Debt         *schema.Debt
 	Glossary     []schema.Term
 	GlossaryPath string
+	EvidenceDir  string
 }
 
 func Open(root, base string) (*Gate, error) {
@@ -65,6 +67,9 @@ func (g *Gate) loadSidecars(root string) error {
 		}
 		g.Debt = &debt
 	}
+	if g.EvidenceDir, err = repoconfig.EvidenceDir(root); err != nil {
+		return err
+	}
 	glossary, err := repoconfig.GlossaryFile(root)
 	if err != nil || glossary == "" {
 		return err
@@ -96,6 +101,7 @@ func (g *Gate) Refusals(census schema.Census) []string {
 			added = append(added, c.Path)
 		case g.Config.IsMigration(c.Path):
 			out = append(out, fmt.Sprintf("%s changes an existing migration (status %c); only new migration files are allowed, so write a new migration instead", c.Path, c.Status))
+		case g.isEvidence(c.Path):
 		case !g.Config.IsTest(c.Path):
 			out = append(out, c.Path+" is neither a migration nor a migration test; a migration ships alone, and the code that uses it in a later change")
 		}
@@ -109,6 +115,10 @@ func (g *Gate) Refusals(census schema.Census) []string {
 		}
 	}
 	return append(out, g.debtRefusals(census)...)
+}
+
+func (g *Gate) isEvidence(name string) bool {
+	return g.EvidenceDir != "" && strings.HasPrefix(name, g.EvidenceDir+"/")
 }
 
 func (g *Gate) versionRefusals(added []string) []string {

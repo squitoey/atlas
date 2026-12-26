@@ -45,7 +45,10 @@ const usage = `usage:
                               refuse a migration that does not ship alone, in version order, reversible, and outside schema debt; then write the census
   atlas schema census [--base <rev>] [--out <file>]
                               compare each new table and column with the existing schema and the glossary
-  atlas version               print the version
+  atlas merge <pr> [--dry-run]
+                              print each merge gate as ok or missing at the pull request's head; merge it
+                              with --match-head-commit only when every gate holds (never with --dry-run)
+  atlas version              print the version
 `
 
 func main() {
@@ -70,6 +73,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runVerdict(args[1:], stdout, stderr)
 	case len(args) >= 2 && (args[0] == "migration" || args[0] == "schema"):
 		return runMigration(args[0]+" "+args[1], args[2:], stdout, stderr)
+	case len(args) >= 1 && args[0] == "merge":
+		return runMerge(args[1:], stdout, stderr)
 	}
 	fmt.Fprint(stderr, usage)
 	return 2

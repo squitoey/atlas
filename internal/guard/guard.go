@@ -26,7 +26,7 @@ type Decision struct {
 
 var (
 	Unreadable  = Decision{Deny: true, Rule: "unreadable", Reason: "the guard cannot parse this command, so it refuses it; write it as plainer shell"}
-	NoMerge     = Decision{Deny: true, Rule: "no-merge", Reason: "merging is the owner's decision; open a pull request and stop"}
+	NoMerge     = Decision{Deny: true, Rule: "no-merge", Reason: "use atlas merge, which merges only when every gate holds at the pull request head and names each gate that is missing"}
 	NoPushMain  = Decision{Deny: true, Rule: "no-merge", Reason: "pushing to main or master skips review; push a branch and open a pull request"}
 	NoStash     = Decision{Deny: true, Rule: "no-stash", Reason: "git stash is shared by every worktree and agent; commit work in progress on a branch instead"}
 	NoPrune     = Decision{Deny: true, Rule: "no-docker-prune", Reason: "docker prune removes containers, images and volumes that are not yours; remove your own by name"}
