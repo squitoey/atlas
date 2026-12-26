@@ -41,6 +41,10 @@ const usage = `usage:
   atlas verdict push <remote> merge in the remote's verdict and item notes, then push them
   atlas verdict fetch <remote>
                               merge in the remote's verdict and item notes
+  atlas migration check [--base <rev>]
+                              refuse a migration that does not ship alone, in version order, reversible, and outside schema debt; then write the census
+  atlas schema census [--base <rev>] [--out <file>]
+                              compare each new table and column with the existing schema and the glossary
   atlas version               print the version
 `
 
@@ -64,6 +68,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runProof(args[1:], stdout, stderr)
 	case len(args) >= 1 && args[0] == "verdict":
 		return runVerdict(args[1:], stdout, stderr)
+	case len(args) >= 2 && (args[0] == "migration" || args[0] == "schema"):
+		return runMigration(args[0]+" "+args[1], args[2:], stdout, stderr)
 	}
 	fmt.Fprint(stderr, usage)
 	return 2

@@ -11,6 +11,7 @@ type Finding struct {
 	Line    int
 	Rule    string
 	Message string
+	Notice  bool
 }
 
 type Rule interface {

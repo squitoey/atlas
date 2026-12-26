@@ -1,9 +1,6 @@
 package claims
 
 import (
-	"errors"
-	"fmt"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -11,8 +8,6 @@ import (
 	"sort"
 	"strings"
 )
-
-const EvidenceConfig = ".atlas/evidence"
 
 type Pattern struct {
 	ID        string
@@ -74,34 +69,6 @@ type Finding struct {
 type Options struct {
 	Root        string
 	EvidenceDir string
-}
-
-func LoadEvidenceDir(root string) (string, error) {
-	body, err := os.ReadFile(filepath.Join(root, EvidenceConfig))
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
-	}
-	if err != nil {
-		return "", err
-	}
-	var dirs []string
-	for l := range strings.Lines(string(body)) {
-		if d := strings.TrimSpace(l); d != "" {
-			dirs = append(dirs, d)
-		}
-	}
-	switch len(dirs) {
-	case 0:
-		return "", nil
-	case 1:
-	default:
-		return "", fmt.Errorf("%s names %d paths; it takes one evidence folder", EvidenceConfig, len(dirs))
-	}
-	dir := path.Clean(strings.TrimPrefix(dirs[0], "./"))
-	if path.IsAbs(dir) || dir == "." || dir == ".." || strings.HasPrefix(dir, "../") {
-		return "", fmt.Errorf("%s must name a folder inside the repository, got %q", EvidenceConfig, dirs[0])
-	}
-	return dir, nil
 }
 
 func Check(src []byte, opt Options) []Finding {

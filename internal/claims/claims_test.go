@@ -3,7 +3,6 @@ package claims_test
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/squitoey/atlas/internal/claims"
@@ -277,39 +276,5 @@ func TestEvidenceFolderStillAcceptsURLs(t *testing.T) {
 	opt := claims.Options{Root: evidenceRepo(t), EvidenceDir: "proofs"}
 	if got := check(t, "Works for every size:\n- card https://example.com/run/1\n", opt); len(got) != 0 {
 		t.Fatalf("got %+v", got)
-	}
-}
-
-func writeConfig(t *testing.T, body string) string {
-	t.Helper()
-	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, ".atlas"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, claims.EvidenceConfig), []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return root
-}
-
-func TestLoadEvidenceDirReadsOnePath(t *testing.T) {
-	dir, err := claims.LoadEvidenceDir(writeConfig(t, "\n./docs/proofs/\n\n"))
-	if err != nil || dir != "docs/proofs" {
-		t.Fatalf("got %q, %v", dir, err)
-	}
-}
-
-func TestLoadEvidenceDirWithoutAConfigIsUnset(t *testing.T) {
-	dir, err := claims.LoadEvidenceDir(t.TempDir())
-	if err != nil || dir != "" {
-		t.Fatalf("got %q, %v", dir, err)
-	}
-}
-
-func TestLoadEvidenceDirRefusesMoreThanOnePathOrAPathOutsideTheRepository(t *testing.T) {
-	for _, body := range []string{"a\nb\n", "/abs\n", "../up\n", ".\n"} {
-		if _, err := claims.LoadEvidenceDir(writeConfig(t, body)); err == nil {
-			t.Errorf("%q: no error", strings.TrimSpace(body))
-		}
 	}
 }
