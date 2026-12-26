@@ -29,6 +29,17 @@ const usage = `usage:
                               these test files from HEAD, and record a red proof only if it fails
   atlas proof push <remote>   merge in the remote's proof notes, then push them
   atlas proof fetch <remote>  fetch the remote's proof notes
+  atlas verdict record accepted|rejected --item <id> --by <name> --reasons <file> [rev]
+                              on a clean tree, record a verdict for one item on rev's tree (default HEAD),
+                              with one reason per non-empty line; exit 3 once the item has two rejections
+  atlas verdict verify [--item <id>] [rev]
+                              refuse a revision whose tree is not accepted (for that item, or for every item)
+  atlas verdict show [rev]    print the verdict note on rev's tree
+  atlas verdict rejections --item <id>
+                              print how many trees of this item were rejected
+  atlas verdict push <remote> merge in the remote's verdict and item notes, then push them
+  atlas verdict fetch <remote>
+                              merge in the remote's verdict and item notes
   atlas version               print the version
 `
 
@@ -48,6 +59,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runGuard(os.Stdin, stdout)
 	case len(args) >= 1 && args[0] == "proof":
 		return runProof(args[1:], stdout, stderr)
+	case len(args) >= 1 && args[0] == "verdict":
+		return runVerdict(args[1:], stdout, stderr)
 	}
 	fmt.Fprint(stderr, usage)
 	return 2

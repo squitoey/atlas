@@ -1,7 +1,6 @@
 package proof
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -9,12 +8,13 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+
+	"github.com/squitoey/atlas/internal/notes"
 )
 
 const (
 	Ref         = "refs/notes/proof"
 	TestCommand = ".atlas/test"
-	remoteRef   = "refs/notes/proof-remote"
 )
 
 var (
@@ -104,13 +104,7 @@ func runCommand(repo, workdir, command string, stdout, stderr io.Writer) error {
 }
 
 func Push(dir, remote string) error {
-	if _, err := git(dir, "fetch", "-q", remote, "+"+Ref+":"+remoteRef); err == nil {
-		if _, err := git(dir, "notes", "--ref="+Ref, "merge", "-q", "-s", "cat_sort_uniq", remoteRef); err != nil {
-			return err
-		}
-	}
-	_, err := git(dir, "push", "-q", "--no-verify", remote, Ref+":"+Ref)
-	return err
+	return notes.Push(dir, remote, Ref)
 }
 
 func Fetch(dir, remote string) error {
@@ -139,13 +133,5 @@ func treeOf(dir, rev string) (string, error) {
 }
 
 func git(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
-	}
-	return strings.TrimSpace(stdout.String()), nil
+	return notes.Git(dir, args...)
 }
