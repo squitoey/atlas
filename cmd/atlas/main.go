@@ -125,7 +125,7 @@ func runGuard(stdin io.Reader, stdout io.Writer) int {
 	if err != nil {
 		return deny(stdout, "unreadable", "atlas guard could not read "+guard.ProductionList+", so it refuses: "+err.Error())
 	}
-	if d := guard.Check(in.ToolInput.Command, production); d.Deny {
+	if d := guard.Check(in.ToolInput.Command, in.Cwd, production); d.Deny {
 		return deny(stdout, d.Rule, d.Reason)
 	}
 	return 0

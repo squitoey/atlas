@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -12,7 +13,10 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-const ProductionList = ".atlas/production"
+const (
+	ProductionList = ".atlas/production"
+	DirectPushList = ".atlas/direct-push"
+)
 
 type Decision struct {
 	Deny   bool
@@ -32,31 +36,25 @@ var (
 )
 
 var (
-	wrappers  = []string{"sudo", "env", "command", "nohup", "time", "exec"}
-	shells    = []string{"bash", "sh", "zsh"}
-	mergeAPI  = regexp.MustCompile(`pulls/[0-9]+/merge`)
-	protected = []string{"main", "master"}
+	wrappers        = []string{"sudo", "env", "command", "nohup", "time", "exec"}
+	shells          = []string{"bash", "sh", "zsh"}
+	mergeAPI        = regexp.MustCompile(`pulls/[0-9]+/merge`)
+	protected       = []string{"main", "master"}
+	movers          = []string{"cd", "pushd", "popd"}
+	defaultBranches = []string{"refs/remotes/origin/HEAD", "refs/remotes/origin/main", "refs/remotes/origin/master"}
+	gitLocation     = []string{"GIT_DIR", "GIT_WORK_TREE"}
+	rewrites        = []string{"--force", "--force-with-lease", "--delete", "--mirror", "--prune"}
 )
 
-func Check(command string, production []string) Decision {
+func Check(command, dir string, production []string) Decision {
 	file, err := syntax.NewParser().Parse(strings.NewReader(command), "")
 	if err != nil {
 		return Unreadable
 	}
-	var d Decision
-	syntax.Walk(file, func(node syntax.Node) bool {
-		switch n := node.(type) {
-		case *syntax.Redirect:
-			if n.Op == syntax.Hdoc || n.Op == syntax.DashHdoc {
-				d = NoHeredoc
-			}
-		case *syntax.CallExpr:
-			d = call(n.Args, production)
-		}
-		return !d.Deny
-	})
-	if d.Deny {
-		return d
+	c := &checker{dir: dir, production: production}
+	c.walk(file)
+	if c.d.Deny {
+		return c.d
 	}
 	lower := strings.ToLower(command)
 	for _, entry := range production {
@@ -67,16 +65,115 @@ func Check(command string, production []string) Decision {
 	return Decision{}
 }
 
-func call(words []*syntax.Word, production []string) Decision {
-	words = unwrap(words)
+type checker struct {
+	dir        string
+	production []string
+	d          Decision
+}
+
+func (c *checker) walk(root syntax.Node) {
+	syntax.Walk(root, func(node syntax.Node) bool {
+		if c.d.Deny {
+			return false
+		}
+		switch n := node.(type) {
+		case *syntax.Redirect:
+			if n.Op == syntax.Hdoc || n.Op == syntax.DashHdoc {
+				c.d = NoHeredoc
+			}
+		case *syntax.BinaryCmd:
+			if n.Op == syntax.AndStmt {
+				c.chain(n)
+				return false
+			}
+		case *syntax.CallExpr:
+			c.d = c.call(n)
+		}
+		return !c.d.Deny
+	})
+}
+
+func (c *checker) chain(n *syntax.BinaryCmd) {
+	moved := false
+	for _, stmt := range andChain(n) {
+		if c.d.Deny {
+			return
+		}
+		if target, ok := cdTarget(stmt); ok {
+			c.dir = resolve(c.dir, target)
+			moved = true
+			continue
+		}
+		c.walk(stmt)
+	}
+	if moved {
+		c.dir = ""
+	}
+}
+
+func andChain(n *syntax.BinaryCmd) []*syntax.Stmt {
+	var out []*syntax.Stmt
+	for _, s := range []*syntax.Stmt{n.X, n.Y} {
+		if b, ok := s.Cmd.(*syntax.BinaryCmd); ok && b.Op == syntax.AndStmt && !s.Negated && !s.Background && len(s.Redirs) == 0 {
+			out = append(out, andChain(b)...)
+			continue
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+func cdTarget(s *syntax.Stmt) (string, bool) {
+	ce, ok := s.Cmd.(*syntax.CallExpr)
+	if !ok || s.Negated || s.Background || len(ce.Assigns) > 0 || len(ce.Args) == 0 {
+		return "", false
+	}
+	if name, _ := literal(ce.Args[0]); name != "cd" {
+		return "", false
+	}
+	if len(ce.Args) != 2 {
+		return "", true
+	}
+	target, _ := literal(ce.Args[1])
+	return target, true
+}
+
+func resolve(base, path string) string {
+	switch {
+	case path == "" || strings.HasPrefix(path, "-") || strings.HasPrefix(path, "~"):
+		return ""
+	case filepath.IsAbs(path):
+		return filepath.Clean(path)
+	case base == "":
+		return ""
+	}
+	return filepath.Join(base, path)
+}
+
+func (c *checker) call(n *syntax.CallExpr) Decision {
+	dir := c.dir
+	for _, a := range n.Assigns {
+		if a.Name != nil && slices.Contains(gitLocation, a.Name.Value) {
+			dir = ""
+		}
+	}
+	words := unwrap(n.Args)
+	for _, w := range n.Args[:len(n.Args)-len(words)] {
+		prefix, _ := literal(w)
+		if slices.ContainsFunc(gitLocation, func(v string) bool { return strings.HasPrefix(prefix, v+"=") }) {
+			dir = ""
+		}
+	}
 	if len(words) == 0 {
 		return Decision{}
 	}
 	name, _ := literal(words[0])
 	args := words[1:]
 	switch {
+	case slices.Contains(movers, name):
+		c.dir = ""
 	case name == "git":
-		return git(args)
+		return git(args, dir)
 	case name == "gh":
 		return gh(args)
 	case name == "docker":
@@ -86,7 +183,7 @@ func call(words []*syntax.Word, production []string) Decision {
 	case name == "rm":
 		return rm(args)
 	case slices.Contains(shells, name):
-		return shell(args, production)
+		return shell(args, c.dir, c.production)
 	}
 	return Decision{}
 }
@@ -106,14 +203,35 @@ func unwrap(words []*syntax.Word) []*syntax.Word {
 	return words
 }
 
-func git(args []*syntax.Word) Decision {
-	rest := literals(args)
-	for len(rest) > 0 && strings.HasPrefix(rest[0], "-") {
-		if rest[0] == "-C" || rest[0] == "-c" {
-			rest = rest[1:]
+func git(args []*syntax.Word, dir string) Decision {
+	for len(args) > 0 {
+		a, ok := literal(args[0])
+		if !ok {
+			dir = ""
+			args = args[1:]
+			continue
 		}
-		rest = rest[1:]
+		if !strings.HasPrefix(a, "-") {
+			break
+		}
+		switch {
+		case a == "-C" && len(args) > 1:
+			path, _ := literal(args[1])
+			dir = resolve(dir, path)
+			args = args[1:]
+		case a == "--git-dir" || a == "--work-tree":
+			dir = ""
+			args = args[1:]
+		case a == "-c":
+			args = args[1:]
+		case strings.HasPrefix(a, "--git-dir=") || strings.HasPrefix(a, "--work-tree="):
+			dir = ""
+		}
+		if len(args) > 0 {
+			args = args[1:]
+		}
 	}
+	rest := literals(args)
 	if len(rest) == 0 {
 		return Decision{}
 	}
@@ -123,15 +241,22 @@ func git(args []*syntax.Word) Decision {
 			return NoStash
 		}
 	case "push":
-		return push(rest[1:])
+		return push(rest[1:], dir)
 	}
 	return Decision{}
 }
 
-func push(args []string) Decision {
+func push(args []string, dir string) Decision {
 	var refs []string
+	rewriting := false
 	for _, a := range args {
-		if !strings.HasPrefix(a, "-") {
+		switch {
+		case slices.ContainsFunc(rewrites, func(r string) bool { return a == r || strings.HasPrefix(a, r+"=") }):
+			rewriting = true
+		case strings.HasPrefix(a, "--"):
+		case strings.HasPrefix(a, "-"):
+			rewriting = rewriting || strings.ContainsAny(a[1:], "fd")
+		default:
 			refs = append(refs, a)
 		}
 	}
@@ -139,16 +264,98 @@ func push(args []string) Decision {
 		return Decision{}
 	}
 	for _, ref := range refs[1:] {
-		_, dst, found := strings.Cut(ref, ":")
+		forced := strings.HasPrefix(ref, "+")
+		src, dst, found := strings.Cut(strings.TrimPrefix(ref, "+"), ":")
 		if !found {
-			dst = ref
+			dst = src
 		}
-		dst = strings.TrimPrefix(strings.TrimPrefix(dst, "+"), "refs/heads/")
-		if slices.Contains(protected, dst) {
+		dst = strings.TrimPrefix(dst, "refs/heads/")
+		if !slices.Contains(protected, dst) {
+			continue
+		}
+		if rewriting || forced || (found && src == "") {
 			return NoPushMain
+		}
+		if d := directPush(dir, dst); d.Deny {
+			return d
 		}
 	}
 	return Decision{}
+}
+
+func directPush(dir, branch string) Decision {
+	root, ok := repositoryRoot(dir)
+	if !ok {
+		return NoPushMain
+	}
+	ref, body, ok := publishedList(root)
+	if !ok {
+		return NoPushMain
+	}
+	for line := range strings.Lines(body) {
+		if strings.TrimSpace(line) == branch {
+			return Decision{}
+		}
+	}
+	return Decision{Deny: true, Rule: NoPushMain.Rule, Reason: NoPushMain.Reason + "; " + DirectPushList + " on " + ref + " in " + root + " does not list " + branch}
+}
+
+func publishedList(root string) (string, string, bool) {
+	env, ok := withoutRepositoryEnv(root)
+	if !ok {
+		return "", "", false
+	}
+	for _, ref := range defaultBranches {
+		if _, ok := gitOutput(root, env, "rev-parse", "--verify", "--quiet", ref+"^{commit}"); !ok {
+			continue
+		}
+		body, ok := gitOutput(root, env, "cat-file", "blob", ref+":"+DirectPushList)
+		return ref, body, ok
+	}
+	return "", "", false
+}
+
+func withoutRepositoryEnv(root string) ([]string, bool) {
+	names, ok := gitOutput(root, os.Environ(), "rev-parse", "--local-env-vars")
+	if !ok {
+		return nil, false
+	}
+	local := strings.Fields(names)
+	var env []string
+	for _, kv := range os.Environ() {
+		if name, _, _ := strings.Cut(kv, "="); !slices.Contains(local, name) {
+			env = append(env, kv)
+		}
+	}
+	return env, true
+}
+
+func gitOutput(dir string, env []string, args ...string) (string, bool) {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	cmd.Env = env
+	out, err := cmd.Output()
+	return string(out), err == nil
+}
+
+func repositoryRoot(dir string) (string, bool) {
+	if dir == "" {
+		return "", false
+	}
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return "", false
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			return dir, true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", false
+		}
+		dir = parent
+	}
 }
 
 func gh(args []*syntax.Word) Decision {
@@ -184,11 +391,11 @@ func rm(args []*syntax.Word) Decision {
 	return Decision{}
 }
 
-func shell(args []*syntax.Word, production []string) Decision {
+func shell(args []*syntax.Word, dir string, production []string) Decision {
 	for i, w := range args {
 		if a, _ := literal(w); a == "-c" && i+1 < len(args) {
 			if script, ok := literal(args[i+1]); ok {
-				return Check(script, production)
+				return Check(script, dir, production)
 			}
 			return Unreadable
 		}
