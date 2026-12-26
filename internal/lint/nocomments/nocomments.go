@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/squitoey/atlas/internal/lint/clike"
 	"github.com/squitoey/atlas/internal/lint/rule"
 )
 
@@ -24,7 +25,13 @@ var (
 type Rule struct{}
 
 func (Rule) Check(f rule.File) []rule.Finding {
-	if f.Symlink || !strings.HasSuffix(f.Path, ".go") {
+	if f.Symlink {
+		return nil
+	}
+	if lang, ok := clike.LangOf(f.Path); ok {
+		return checkClike(f, lang)
+	}
+	if !strings.HasSuffix(f.Path, ".go") {
 		return nil
 	}
 	fset := token.NewFileSet()

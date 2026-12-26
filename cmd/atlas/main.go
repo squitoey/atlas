@@ -8,7 +8,6 @@ import (
 
 	"github.com/squitoey/atlas/internal/gitscan"
 	"github.com/squitoey/atlas/internal/guard"
-	"github.com/squitoey/atlas/internal/lint"
 	"github.com/squitoey/atlas/internal/terms"
 )
 
@@ -17,7 +16,8 @@ const usage = `usage:
   atlas terms message <file>  refuse a commit message that contains a private term
   atlas terms history         refuse any commit message or added line, on any ref, that contains a private term
   atlas claims <file>         refuse a claim of breadth not followed by the cases checked, each with evidence
-  atlas lint                  refuse comments and markdown outside the allowlist in this repository
+  atlas lint                  refuse findings in this repository beyond .atlas/lint-baseline, if it exists
+  atlas lint --baseline-write record today's findings in .atlas/lint-baseline
   atlas guard                 answer a coding agent's PreToolUse hook: allow, or deny with the reason
   atlas proof [--level l]     run the .atlas/test command for level fast (default), full or deep
                               on the committed tree and record a passing note at that level
@@ -56,8 +56,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runVersion(stdout)
 	case len(args) >= 1 && args[0] == "claims":
 		return runClaims(args[1:], stdout, stderr)
-	case len(args) == 1 && args[0] == "lint":
-		return runLint(stdout, stderr)
+	case len(args) >= 1 && args[0] == "lint":
+		return runLint(args[1:], stdout, stderr)
 	case len(args) == 1 && args[0] == "guard":
 		return runGuard(os.Stdin, stdout)
 	case len(args) >= 1 && args[0] == "proof":
@@ -121,22 +121,6 @@ func deny(stdout io.Writer, rule, reason string) int {
 	}}
 	if err := json.NewEncoder(stdout).Encode(out); err != nil {
 		return 2
-	}
-	return 0
-}
-
-func runLint(stdout, stderr io.Writer) int {
-	findings, err := lint.Run(".")
-	if err != nil {
-		fmt.Fprintln(stderr, "atlas lint:", err)
-		return 2
-	}
-	for _, f := range findings {
-		fmt.Fprintf(stdout, "%s:%d: %s: %s\n", f.Path, f.Line, f.Rule, f.Message)
-	}
-	if len(findings) > 0 {
-		fmt.Fprintf(stderr, "atlas lint: %d finding(s)\n", len(findings))
-		return 1
 	}
 	return 0
 }
