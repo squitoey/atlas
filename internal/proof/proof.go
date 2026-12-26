@@ -79,6 +79,31 @@ func VerifyRed(dir, rev string) (string, error) {
 	return tree, nil
 }
 
+type Record struct {
+	Tree   string
+	Levels []Level
+	Red    string
+}
+
+func Recorded(dir, rev string) (Record, error) {
+	tree, err := treeOf(dir, rev)
+	if err != nil {
+		return Record{}, err
+	}
+	r := Record{Tree: tree}
+	n, ok := readNote(dir, tree)
+	if !ok {
+		return r, nil
+	}
+	for _, level := range Levels {
+		if _, passed := n.passes[level]; passed {
+			r.Levels = append(r.Levels, level)
+		}
+	}
+	r.Red = n.red
+	return r, nil
+}
+
 func requireClean(dir string) error {
 	status, err := git(dir, "status", "--porcelain")
 	if err != nil {

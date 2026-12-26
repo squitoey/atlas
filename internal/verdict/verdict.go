@@ -3,6 +3,7 @@ package verdict
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -105,6 +106,22 @@ func Verify(dir, rev, item string) (string, error) {
 		return tree, fmt.Errorf("item %s: %w", strings.Join(rejected, ", "), ErrRejected)
 	}
 	return tree, nil
+}
+
+func Entries(dir, rev string) (string, []Entry, error) {
+	tree, err := treeOf(dir, rev)
+	if err != nil {
+		return "", nil, err
+	}
+	n, err := readNote(dir, tree)
+	if err != nil {
+		return tree, nil, err
+	}
+	entries := make([]Entry, 0, len(n.records))
+	for _, item := range slices.Sorted(maps.Keys(n.records)) {
+		entries = append(entries, n.records[item])
+	}
+	return tree, entries, nil
 }
 
 func Show(dir, rev string) (string, error) {

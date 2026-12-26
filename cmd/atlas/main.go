@@ -48,6 +48,12 @@ const usage = `usage:
   atlas merge <pr> [--dry-run]
                               print each merge gate as ok or missing at the pull request's head; merge it
                               with --match-head-commit only when every gate holds (never with --dry-run)
+  atlas stage [--json]        list every open atlas:question in the repositories .atlas/repos names, oldest first
+  atlas stage <issue> [--tree] [--json]
+                              print the issue's kind, its first unmet gate, the skill that produces it, and its
+                              stop cases; --tree walks sub-issues and dependencies, dependencies first
+  atlas stage --pr-evidence <pr> [--json]
+                              print the pull request's Evidence section, read from the notes at its head
   atlas version              print the version
 `
 
@@ -75,6 +81,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runMigration(args[0]+" "+args[1], args[2:], stdout, stderr)
 	case len(args) >= 1 && args[0] == "merge":
 		return runMerge(args[1:], stdout, stderr)
+	case len(args) >= 1 && args[0] == "stage":
+		return runStage(args[1:], stdout, stderr)
 	}
 	fmt.Fprint(stderr, usage)
 	return 2
