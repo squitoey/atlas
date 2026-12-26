@@ -2,16 +2,12 @@ package gates
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 )
-
-const tempPrefix = "atlas-head-"
 
 func cleanEnv() []string {
 	out, err := exec.Command("git", "rev-parse", "--local-env-vars").Output()
@@ -51,38 +47,4 @@ func publishedFile(dir, ref, name string) (string, bool, error) {
 	}
 	body, err := git(dir, "cat-file", "blob", ref+":"+name)
 	return body, err == nil, err
-}
-
-type HeadTree struct {
-	repo string
-	tmp  string
-	dir  string
-}
-
-func Checkout(repo, sha string) (*HeadTree, error) {
-	tmp, err := os.MkdirTemp("", tempPrefix)
-	if err != nil {
-		return nil, err
-	}
-	h := &HeadTree{repo: repo, tmp: tmp, dir: filepath.Join(tmp, "head")}
-	if _, err := git(repo, "worktree", "add", "-q", "--detach", h.dir, sha); err != nil {
-		return nil, errors.Join(err, removeTemp(tmp))
-	}
-	return h, nil
-}
-
-func (h *HeadTree) Dir() string {
-	return h.dir
-}
-
-func (h *HeadTree) Remove() error {
-	_, err := git(h.repo, "worktree", "remove", "--force", h.dir)
-	return errors.Join(err, removeTemp(h.tmp))
-}
-
-func removeTemp(tmp string) error {
-	if tmp == "" || !strings.HasPrefix(filepath.Base(tmp), tempPrefix) {
-		return fmt.Errorf("refusing to remove %q: not an atlas head checkout", tmp)
-	}
-	return os.RemoveAll(tmp)
 }

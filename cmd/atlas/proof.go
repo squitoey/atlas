@@ -10,7 +10,7 @@ import (
 	"github.com/squitoey/atlas/internal/proof"
 )
 
-func runProof(args []string, stdout, stderr io.Writer) int {
+func runProof(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		switch args[0] {
 		case "verify":
@@ -27,18 +27,41 @@ func runProof(args []string, stdout, stderr io.Writer) int {
 			}
 		}
 	}
-	return runProofRecord(args, stdout, stderr)
+	return runProofRecord(args, stdin, stdout, stderr)
 }
 
-func runProofRecord(args []string, stdout, stderr io.Writer) int {
+func runProofRecord(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flags := proofFlags()
 	level := flags.String("level", string(proof.Fast), "")
+	prePush := flags.Bool("pre-push", false, "")
 	l, ok := parseProofFlags(flags, args, level, stderr)
-	if !ok || flags.NArg() != 0 {
+	if !ok || flags.NArg() > 1 || (*prePush && flags.NArg() != 0) {
 		fmt.Fprint(stderr, usage)
 		return 2
 	}
-	tree, err := proof.RunLevel(".", l, stdout, stderr)
+	var outcomes []proof.Outcome
+	var err error
+	switch {
+	case *prePush:
+		outcomes, err = proof.PrePush(".", l, stdin, stdout, stderr)
+	case flags.NArg() == 1:
+		var outcome proof.Outcome
+		if outcome, err = proof.ProveRev(".", flags.Arg(0), l, stdout, stderr); err == nil {
+			outcomes = append(outcomes, outcome)
+		}
+	default:
+		var outcome proof.Outcome
+		if outcome, err = proof.RunLevel(".", l, stdout, stderr); err == nil {
+			outcomes = append(outcomes, outcome)
+		}
+	}
+	for _, o := range outcomes {
+		if o.Skipped {
+			fmt.Fprintf(stdout, "atlas proof: tree %s already has a pass at level %s or higher; not rerun\n", o.Tree, l)
+			continue
+		}
+		fmt.Fprintf(stdout, "atlas proof: %s pass recorded for tree %s\n", l, o.Tree)
+	}
 	if errors.Is(err, proof.ErrFailed) {
 		fmt.Fprintln(stderr, "atlas proof:", err)
 		return 1
@@ -47,7 +70,6 @@ func runProofRecord(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "atlas proof:", err)
 		return 2
 	}
-	fmt.Fprintf(stdout, "atlas proof: %s pass recorded for tree %s\n", l, tree)
 	return 0
 }
 
