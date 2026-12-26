@@ -38,6 +38,18 @@ func TestAllowsDirectivesGeneratedHeadersAndLicenseHeadersBecauseToolsAndLawRequ
 	}
 }
 
+func TestAllowsTheWholeHeaderOfAGeneratedFileBecauseTheGeneratorWritesIt(t *testing.T) {
+	if got := check(t, "generated.go"); len(got) != 0 {
+		t.Fatalf("findings on lines %v, want none", got)
+	}
+}
+
+func TestRefusesACommentBelowTheHeaderOfAGeneratedFileSoTheHeaderIsNoEscapeHatch(t *testing.T) {
+	if got, want := check(t, "generated_body.go"), []int{6}; !slices.Equal(got, want) {
+		t.Fatalf("findings on lines %v, want %v", got, want)
+	}
+}
+
 func TestReportsAFileThatDoesNotParseRatherThanPassingIt(t *testing.T) {
 	findings := (nocomments.Rule{}).Check(rule.File{Path: "broken.go", Src: []byte("package\n")})
 	if len(findings) != 1 || findings[0].Rule != nocomments.ID {

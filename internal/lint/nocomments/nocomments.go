@@ -34,7 +34,7 @@ func (Rule) Check(f rule.File) []rule.Finding {
 	}
 	var findings []rule.Finding
 	for _, group := range file.Comments {
-		if group.Pos() < file.Package && isLegal(group) {
+		if group.Pos() < file.Package && (isLegal(group) || ast.IsGenerated(file)) {
 			continue
 		}
 		for _, c := range group.List {
