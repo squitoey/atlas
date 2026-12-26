@@ -1,0 +1,3 @@
+atlas proof v2
+tree f9fc139019ee7a61f5e204cb6296d8c2d10df604
+pass fast go test ./...
