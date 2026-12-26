@@ -105,7 +105,7 @@ func runCommand(repo, workdir, command string, stdout, stderr io.Writer) error {
 
 func Push(dir, remote string) error {
 	if _, err := git(dir, "fetch", "-q", remote, "+"+Ref+":"+remoteRef); err == nil {
-		if _, err := git(dir, "notes", "--ref="+Ref, "merge", "-q", "-s", "ours", remoteRef); err != nil {
+		if _, err := git(dir, "notes", "--ref="+Ref, "merge", "-q", "-s", "cat_sort_uniq", remoteRef); err != nil {
 			return err
 		}
 	}

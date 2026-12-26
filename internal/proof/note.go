@@ -18,44 +18,61 @@ type note struct {
 
 func parseNote(tree, body string) (note, bool) {
 	n := note{tree: tree, passes: map[Level]string{}}
-	lines := strings.Split(strings.TrimSpace(body), "\n")
-	if len(lines) < 2 || lines[1] != "tree "+tree {
-		return n, false
-	}
-	switch lines[0] {
-	case headerV1:
-		if len(lines) < 3 || lines[2] != "result pass" {
-			return n, false
-		}
-		command := "unrecorded"
-		if len(lines) > 3 && strings.HasPrefix(lines[3], "command ") && len(lines[3]) > len("command ") {
-			command = strings.TrimPrefix(lines[3], "command ")
-		}
-		n.passes[Fast] = command
-		return n, true
-	case headerV2:
-		for _, line := range lines[2:] {
-			kind, rest, _ := strings.Cut(line, " ")
-			switch kind {
-			case "pass":
-				name, command, _ := strings.Cut(rest, " ")
-				level, err := ParseLevel(name)
-				if err != nil || command == "" {
-					return n, false
-				}
-				n.passes[level] = command
-			case "red":
-				if !strings.Contains(rest, " failed-before ") {
-					return n, false
-				}
-				n.red = rest
-			default:
+	var v1, v2, v1Pass bool
+	var trees, results, v1Commands []string
+	for line := range strings.SplitSeq(strings.TrimSpace(body), "\n") {
+		kind, rest, _ := strings.Cut(line, " ")
+		switch {
+		case line == headerV1:
+			v1 = true
+		case line == headerV2:
+			v2 = true
+		case kind == "tree":
+			trees = append(trees, rest)
+		case kind == "result":
+			results = append(results, rest)
+			v1Pass = rest == "pass"
+		case kind == "command" && rest != "":
+			v1Commands = append(v1Commands, rest)
+		case kind == "pass":
+			name, command, _ := strings.Cut(rest, " ")
+			level, err := ParseLevel(name)
+			if err != nil || command == "" {
 				return n, false
 			}
+			if _, seen := n.passes[level]; !seen {
+				n.passes[level] = command
+			}
+		case kind == "red":
+			if !strings.Contains(rest, " failed-before ") {
+				return n, false
+			}
+			if n.red == "" {
+				n.red = rest
+			}
+		default:
+			return n, false
 		}
-		return n, true
 	}
-	return n, false
+	if len(trees) != 1 || trees[0] != tree || (!v1 && !v2) {
+		return n, false
+	}
+	if !v1 && (len(results) > 0 || len(v1Commands) > 0) {
+		return n, false
+	}
+	if v1 {
+		if len(results) != 1 || !v1Pass {
+			return n, false
+		}
+		if _, seen := n.passes[Fast]; !seen {
+			command := "unrecorded"
+			if len(v1Commands) > 0 {
+				command = v1Commands[0]
+			}
+			n.passes[Fast] = command
+		}
+	}
+	return n, true
 }
 
 func (n note) String() string {

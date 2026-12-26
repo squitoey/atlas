@@ -100,6 +100,8 @@ The pre-push hook runs `atlas proof` and `atlas proof push`, so every pushed tre
 pass. CI fetches the notes and runs `atlas proof verify` on the pull request's head, so a change
 whose tree was never tested locally cannot merge. Proof is keyed by tree, so a rebase with no
 content change keeps it. Notes written before levels existed count as `fast` passes.
+`atlas proof push` unions the lines of both sides' notes, so passes that two clones record on the
+same tree both survive.
 
 ## Install the plugins
 
