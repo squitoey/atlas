@@ -39,13 +39,16 @@ If the item id or the base is missing, stop and say which one.
 5. **Check the evidence and the claims.** Run `atlas claims <pr-body-file>`. Open each file the
    body links to in the evidence folder (named in `.atlas/evidence`, if the repository has one)
    and confirm it shows what the body says it shows.
-6. **Look for the four failures.**
+6. **Look for the five failures.**
    - **Scope creep:** a changed file or behavior the item did not ask for.
    - **Test tampering:** an existing test changed, weakened, skipped or deleted. Each one needs a
      reason in the item or the commit message. Without one, reject.
    - **Unproven claims:** any statement in the PR body that no proof, test or evidence file backs.
    - **Missing coverage:** a new rule or refusal with no test that shows it fires, or no test that
      shows the allowed case passes.
+   - **Not simplified:** code the change no longer needs, a helper or layer with one caller that
+     adds nothing, a second idea that belongs in its own pull request, or commits that do not read
+     as a story. The simplify pass runs before review, so its leftovers are a rejection reason.
 7. **Weigh the critic's findings.** For each one, decide whether it holds. A finding that holds
    and would ship a defect is a rejection reason. A finding that does not hold gets one line saying
    why.
