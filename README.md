@@ -60,6 +60,12 @@ atlas terms history         # every commit message and added line, on every ref
   marked deprecated: Java `@Deprecated`, or `/** @deprecated */` before a TypeScript export.
   It matches by name, so a different symbol with the same name counts too.
 - `schema-debt` refuses a rise in schema debt; see "Schema debt only shrinks".
+- `shellcheck` runs `shellcheck -S warning` on `*.sh` and `*.bash` files and on files with no
+  extension whose first line is a `sh`, `bash`, `dash` or `ksh` shebang, and reports each
+  warning or error as a finding with its `SC` code. When `shellcheck` is not on PATH, the rule
+  is skipped with one notice on stderr. A repository that writes `required` in
+  `.atlas/shellcheck` makes a missing `shellcheck` fail `atlas lint` instead. A repository
+  with no shell files never needs it.
 
 Each finding names the file, the line, the rule and the reason. It exits 1 on findings.
 

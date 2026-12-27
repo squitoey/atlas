@@ -12,6 +12,7 @@ type Finding struct {
 	Rule    string
 	Message string
 	Notice  bool
+	Skipped bool
 }
 
 type Rule interface {

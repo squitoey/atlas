@@ -10,6 +10,7 @@ import (
 
 	"github.com/squitoey/atlas/internal/lint/baseline"
 	"github.com/squitoey/atlas/internal/lint/nocomments"
+	"github.com/squitoey/atlas/internal/lint/shellcheck"
 )
 
 func lintRepo(t *testing.T) {
@@ -96,5 +97,56 @@ func TestLintRefusesABrokenBaselineAndUnknownFlags(t *testing.T) {
 	}
 	if code, _, stderr := lintOnce(t, "--baseline"); code != 2 || !strings.Contains(stderr, "usage:") {
 		t.Fatalf("unknown flag: exit %d, stderr %q", code, stderr)
+	}
+}
+
+func pathWithGitOnly(t *testing.T) {
+	t.Helper()
+	gitBin, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	if err := os.Symlink(gitBin, filepath.Join(bin, "git")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+}
+
+func TestLintWithoutShellcheckPrintsOneSkipNoticeOnStderrAndPasses(t *testing.T) {
+	lintRepo(t)
+	pathWithGitOnly(t)
+	writeFile(t, "a.sh", "#!/bin/sh\necho $1\n")
+	writeFile(t, "b.sh", "#!/bin/sh\necho $1\n")
+	code, stdout, stderr := lintOnce(t)
+	if code != 0 || stdout != "" || stderr != shellcheck.SkipMessage+"\n" {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+}
+
+func TestLintWithoutShellcheckFailsWhenTheRepoRequiresIt(t *testing.T) {
+	lintRepo(t)
+	pathWithGitOnly(t)
+	writeFile(t, shellcheck.Config, shellcheck.Required+"\n")
+	writeFile(t, "a.sh", "#!/bin/sh\necho \"$1\"\n")
+	if code, _, stderr := lintOnce(t); code != 2 || !strings.Contains(stderr, shellcheck.MissingPrefix) {
+		t.Fatalf("exit %d, stderr %q", code, stderr)
+	}
+}
+
+func TestLintBaselineCoversShellcheckFindings(t *testing.T) {
+	if _, err := exec.LookPath(shellcheck.Binary); err != nil {
+		t.Skip("shellcheck is not installed")
+	}
+	lintRepo(t)
+	writeFile(t, "a.sh", "#!/bin/sh\nfor f in $(ls); do echo \"$f\"; done\n")
+	if code, stdout, _ := lintOnce(t); code != 1 || !strings.HasPrefix(stdout, "a.sh:2: shellcheck: SC2045") {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if code, _, _ := lintOnce(t, "--baseline-write"); code != 0 {
+		t.Fatalf("baseline write: exit %d", code)
+	}
+	if code, stdout, stderr := lintOnce(t); code != 0 || stdout != "" {
+		t.Fatalf("at the baseline: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 }
