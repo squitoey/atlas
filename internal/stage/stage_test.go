@@ -141,7 +141,7 @@ func TestAFeatureNeedsNoRedProof(t *testing.T) {
 func TestALintFindingAtTheHeadHoldsBuild(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	w.push(map[string]string{"test.sh": "test -f fixed\n", "fixed": "x\n", "x.go": "package x\n\n// note\nvar X = 1\n"})
+	w.push(map[string]string{"test.sh": "#!/bin/sh\ntest -f fixed\n", "fixed": "x\n", "x.go": "package x\n\n// note\nvar X = 1\n"})
 	w.red()
 	w.prove(proof.Fast)
 	w.want(issue7, stage.Ready, stage.GateBuild, stage.SkillTDD, "atlas lint at "+w.head[:12]+": x.go:3 no-comments")

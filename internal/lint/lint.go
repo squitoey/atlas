@@ -17,6 +17,7 @@ import (
 	"github.com/squitoey/atlas/internal/lint/nocomments"
 	"github.com/squitoey/atlas/internal/lint/rule"
 	"github.com/squitoey/atlas/internal/lint/schemadebt"
+	"github.com/squitoey/atlas/internal/lint/shellcheck"
 	"github.com/squitoey/atlas/internal/lint/stricttypescript"
 	"github.com/squitoey/atlas/internal/lint/testbehavior"
 )
@@ -55,6 +56,15 @@ func Run(root string) ([]rule.Finding, error) {
 	for _, r := range repoRules {
 		findings = append(findings, r.CheckRepo(files)...)
 	}
+	required, err := shellcheck.ReadRequired(root)
+	if err != nil {
+		return nil, err
+	}
+	shell, err := shellcheck.Check(root, files, required)
+	if err != nil {
+		return nil, err
+	}
+	findings = append(findings, shell...)
 	slices.SortStableFunc(findings, func(a, b rule.Finding) int {
 		return cmp.Or(cmp.Compare(a.Path, b.Path), cmp.Compare(a.Line, b.Line), cmp.Compare(a.Rule, b.Rule))
 	})

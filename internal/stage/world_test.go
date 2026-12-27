@@ -147,7 +147,7 @@ var mainFiles = map[string]string{
 	".atlas/test":      "sh test.sh\n",
 	".atlas/owners":    owner + "\n",
 	".atlas/evidence":  "evidence\n",
-	"test.sh":          "true\n",
+	"test.sh":          "#!/bin/sh\ntrue\n",
 	"evidence/old.txt": "x\n",
 }
 
@@ -198,7 +198,7 @@ func (w *world) push(files map[string]string) {
 }
 
 func (w *world) fix() {
-	w.push(map[string]string{"test.sh": "test -f fixed\n", "fixed": "x\n"})
+	w.push(map[string]string{"test.sh": "#!/bin/sh\ntest -f fixed\n", "fixed": "x\n"})
 }
 
 func (w *world) red() {

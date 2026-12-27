@@ -22,7 +22,11 @@ func runLint(rest []string, stdout, stderr io.Writer) int {
 	}
 	findings, notices := splitNotices(findings)
 	for _, n := range notices {
-		fmt.Fprintln(stdout, n.Message)
+		if n.Skipped {
+			fmt.Fprintln(stderr, n.Message)
+		} else {
+			fmt.Fprintln(stdout, n.Message)
+		}
 	}
 	if write {
 		if err := baseline.Write(".", findings); err != nil {

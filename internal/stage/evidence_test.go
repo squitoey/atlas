@@ -23,7 +23,7 @@ func TestPREvidenceListsTheProofVerdictMigrationFilesAndTheChangesEvidence(t *te
 	t.Parallel()
 	w := newWorld(t)
 	w.push(map[string]string{
-		"test.sh":                           "test -f fixed\n",
+		"test.sh":                           "#!/bin/sh\ntest -f fixed\n",
 		"fixed":                             "x\n",
 		"evidence/after.png":                "png\n",
 		"evidence/run.log":                  "ok\n",
