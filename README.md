@@ -42,8 +42,13 @@ atlas terms history         # every commit message and added line, on every ref
   `@ts-expect-error`. Slashes inside strings, template literals, regexes, char literals and
   Java text blocks are not comments.
 - `markdown-allowlist` refuses markdown other than `README.md`, `AGENTS.md`, a `CLAUDE.md`
-  symlink, and `SKILL.md` and agent files under `plugin/`. A repository can allow more with
-  globs, one per line, in `.atlas/markdown-allowlist`.
+  symlink, `SKILL.md` and agent files under `plugin/`, and the places Claude Code and Codex
+  read skills, agents and commands from: any markdown inside a `.claude/skills/<skill>/`
+  folder at any depth, `.claude/agents/*.md`, `.claude/commands/*.md`, and markdown directly
+  in a `.agents/skills/<skill>/` folder. A repository can allow more with globs, one per
+  line, in `.atlas/markdown-allowlist`. `*` matches within one folder; a `**` segment matches
+  zero or more folders, so `docs/**/*.md` covers `docs/a.md` and `docs/x/y/a.md`. A
+  `CLAUDE.md` line allows a root `CLAUDE.md` that is a regular file rather than a symlink.
 - `strict-typescript` refuses a `tsconfig*.json` that neither extends a path ending in
   `tsconfig.strict.json` (directly or through local `extends`) nor sets `strict`,
   `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`,

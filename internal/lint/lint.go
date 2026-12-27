@@ -102,7 +102,7 @@ func readGlobs(file string) ([]string, error) {
 		if glob == "" {
 			continue
 		}
-		if _, err := path.Match(glob, ""); err != nil {
+		if err := markdown.ValidGlob(glob); err != nil {
 			return nil, fmt.Errorf("%s: bad pattern %q: %w", MarkdownAllowlist, glob, err)
 		}
 		globs = append(globs, glob)

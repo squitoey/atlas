@@ -75,6 +75,33 @@ func TestRunAllowsTheRepoGlobsAndTheClaudeSymlink(t *testing.T) {
 	}
 }
 
+func TestRunAllowsADoubleStarRepoGlobAndARegularFileClaudeMdTheAllowlistNames(t *testing.T) {
+	dir := newRepo(t)
+	write(t, dir, lint.MarkdownAllowlist, "guides/**/*.md\nCLAUDE.md\n")
+	write(t, dir, "guides/a/b/c.md", "# guide\n")
+	write(t, dir, "CLAUDE.md", "# claude\n")
+	write(t, dir, ".claude/skills/review/features/login.md", "# login\n")
+	if got := report(t, dir); len(got) != 0 {
+		t.Fatalf("findings %v, want none", got)
+	}
+}
+
+func TestRunRefusesARegularFileClaudeMdTheAllowlistDoesNotName(t *testing.T) {
+	dir := newRepo(t)
+	write(t, dir, "CLAUDE.md", "# claude\n")
+	if got, want := report(t, dir), []string{"CLAUDE.md:1:markdown-allowlist"}; !slices.Equal(got, want) {
+		t.Fatalf("findings %v, want %v", got, want)
+	}
+}
+
+func TestRunRefusesABadDoubleStarAllowlistPattern(t *testing.T) {
+	dir := newRepo(t)
+	write(t, dir, lint.MarkdownAllowlist, "guides/**/[.md\n")
+	if _, err := lint.Run(dir); err == nil || !strings.Contains(err.Error(), "bad pattern") {
+		t.Fatalf("err %v, want a bad pattern error", err)
+	}
+}
+
 func TestRunRefusesABadAllowlistPatternInsteadOfIgnoringIt(t *testing.T) {
 	dir := newRepo(t)
 	write(t, dir, lint.MarkdownAllowlist, "docs/[.md\n")
