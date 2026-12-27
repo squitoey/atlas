@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+refs="$(cat)"
 gitleaks git --redact --no-banner
 go run ./cmd/atlas terms history
-go run ./cmd/atlas proof
+printf '%s\n' "$refs" | go run ./cmd/atlas proof --pre-push
 go run ./cmd/atlas proof push "$1"
 go run ./cmd/atlas verdict push "$1"

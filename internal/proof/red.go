@@ -10,6 +10,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/squitoey/atlas/internal/checkout"
 )
 
 var ErrNotRed = errors.New("the tests pass before the fix too, so they do not prove the bug; no red proof written")
@@ -83,24 +85,16 @@ func testFiles(dir string, paths []string) ([]testFile, error) {
 }
 
 func runOnBase(dir, baseCommit, command string, files []testFile, stdout, stderr io.Writer) (err error) {
-	tmp, err := os.MkdirTemp("", "atlas-proof-red-")
+	base, err := checkout.Detached(dir, baseCommit)
 	if err != nil {
 		return err
 	}
 	defer func() {
-		if rmErr := removeTemp(tmp); err == nil {
+		if rmErr := base.Remove(); err == nil {
 			err = rmErr
 		}
 	}()
-	worktree := filepath.Join(tmp, "base")
-	if _, err := git(dir, "worktree", "add", "-q", "--detach", worktree, baseCommit); err != nil {
-		return err
-	}
-	defer func() {
-		if _, rmErr := git(dir, "worktree", "remove", "--force", worktree); err == nil {
-			err = rmErr
-		}
-	}()
+	worktree := base.Dir()
 	for _, f := range files {
 		body, err := gitBytes(dir, "cat-file", "blob", f.blob)
 		if err != nil {
@@ -126,13 +120,6 @@ func runOnBase(dir, baseCommit, command string, files []testFile, stdout, stderr
 		return nil
 	}
 	return runErr
-}
-
-func removeTemp(tmp string) error {
-	if tmp == "" || !strings.Contains(filepath.Base(tmp), "atlas-proof-red-") {
-		return fmt.Errorf("refusing to remove %q: not a red-proof temp directory", tmp)
-	}
-	return os.RemoveAll(tmp)
 }
 
 func gitBytes(dir string, args ...string) ([]byte, error) {

@@ -19,8 +19,14 @@ const usage = `usage:
   atlas lint                  refuse findings in this repository beyond .atlas/lint-baseline, if it exists
   atlas lint --baseline-write record today's findings in .atlas/lint-baseline
   atlas guard                 answer a coding agent's PreToolUse hook: allow, or deny with the reason
-  atlas proof [--level l]     run the .atlas/test command for level fast (default), full or deep
-                              on the committed tree and record a passing note at that level
+  atlas proof [--level l] [rev]
+                              run the .atlas/test command for level fast (default), full or deep on rev's
+                              tree (default the clean checkout), in a temporary worktree unless rev is the
+                              clean checkout, and record a passing note at that level; a tree with a pass
+                              at that level or higher is not rerun
+  atlas proof [--level l] --pre-push
+                              prove the tree of every commit named on a pre-push hook's stdin, once per tree,
+                              skipping deletions and refs that are not commits
   atlas proof verify [--level l] [rev]
                               refuse a revision whose tree has no pass at level l or higher (default fast, HEAD)
   atlas proof verify --red [rev]
@@ -77,7 +83,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case len(args) == 1 && args[0] == "guard":
 		return runGuard(os.Stdin, stdout)
 	case len(args) >= 1 && args[0] == "proof":
-		return runProof(args[1:], stdout, stderr)
+		return runProof(args[1:], os.Stdin, stdout, stderr)
 	case len(args) >= 1 && args[0] == "verdict":
 		return runVerdict(args[1:], stdout, stderr)
 	case len(args) >= 2 && (args[0] == "migration" || args[0] == "schema"):
